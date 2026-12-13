@@ -1,12 +1,12 @@
 ---
 name: create-pr
 description: Creates a GitHub pull request for the current branch using the gh CLI. Use when the user asks to create, open, submit, or raise a PR / pull request. Never merges. Docs-only changes with no flagged file go direct (see Fast path).
-compatibility: Requires git and authenticated GitHub CLI (gh auth login). Targets main by default. The PR title has a Jira ticket key only when the branch or user gives a real key. A ticket key in the branch means `<PROJECT>-<number>` anywhere in the name — `SLK-123` is one, and so is `APP-45` or `PROJ-9`: `printf '%s\n' "$BRANCH" | grep -Eoi '[A-Z]{2,}-[0-9]+' | sort -u`. With no key, the draft PR title is made from the branch words: drop a leading `<owner>/` segment if present, drop a leading `feat/`, `fix/`, `chore/`, `docs/`, `refactor/`, `test/`, or `hotfix/` prefix word if present, turn `-` and `_` into spaces, and keep the words as they are. Show that draft title in Step 1. If `Dockerfile`, a Compose file, or `composer.json` is absent (docs-only repo), the fast path can finish with no code checks; the normal path stops at the missing-file question in Step 1 and continues only if the user says to open without local checks. The Jira branch link (Step 5a) needs the `atlassian` MCP server from `.mcp.json` (tool `createJiraIssueRemoteIssueLink`, reached via `discover`/`executeWrite`) or the Jira REST API via `JIRA_BASE_URL`, `JIRA_EMAIL`, and `JIRA_API_TOKEN`; without one, Step 5a is reported as skipped and the PR still stands.
+compatibility: Requires git and authenticated GitHub CLI (gh auth login). Targets main by default. The PR title has a Jira ticket key only when the branch or user gives a real key. A ticket key in the branch means `<PROJECT>-<number>` anywhere in the name — `SLK-123` is one, and so is `APP-45` or `PROJ-9`: `printf '%s\n' "$BRANCH" | grep -Eoi '[A-Z]{2,}-[0-9]+' | sort -u`. With no key, the draft PR title is made from the branch words: drop a leading `<owner>/` segment if present, drop a leading `feat/`, `fix/`, `chore/`, `docs/`, `refactor/`, `test/`, or `hotfix/` prefix word if present, turn `-` and `_` into spaces, and keep the words as they are. Show that draft title in Step 1. If `Dockerfile`, a Compose file, or `composer.json` is absent (docs-only repo), Step 2 local checks cannot run. Skip Step 2, say "Local checks skipped: <missing files> absent. No code checks run." in Step 3 and the PR body, and continue. The Jira branch link (Step 5a) needs the `atlassian` MCP server from `.mcp.json` (tool `createJiraIssueRemoteIssueLink`, reached via `discover`/`executeWrite`) or the Jira REST API via `JIRA_BASE_URL`, `JIRA_EMAIL`, and `JIRA_API_TOKEN`. If the Atlassian MCP server is not connected, tell the user to sign in to Atlassian and reload the client, then continue with the rest of Step 5a; if it is still not connected, report the skip and the PR still stands.
 ---
 
 # Create a pull request
 
-Version: 1.13, updated 2026-12-13. If this file has no version line, you read a stale copy: stop and report it.
+Version: 1.14, updated 2026-12-13. If this file has no version line, you read a stale copy: stop and report it.
 
 ## Guardrails
 
@@ -107,13 +107,15 @@ Rules:
 - If the right number in the `rev-list` output is not 0, the base has new commits after the branch point. The left number counts commits only in `HEAD`. The right number counts commits only in `origin/$CONFIRMED_BASE`. A non-zero right number means the branch started from an older base. Show it in the confirmation and ask: continue, or rebase by hand first? This skill does not rebase.
 - If files are already staged (`git diff --cached --name-only` is not empty), list them in the confirmation. Ask: include them in this PR, or unstage them first? Do not mix them in silently.
 - If the branch has no ticket key (e.g. `kryss/feat/add-repo-hygiene-rules`), ask for it. Never invent one. A ticket key in the branch means a `<PROJECT>-<number>` key anywhere in the name — `SLK-123` is one, and so is `APP-45` or `PROJ-9`: `printf '%s\n' "$BRANCH" | grep -Eoi '[A-Z]{2,}-[0-9]+' | sort -u`. One key: that is the ticket key for the title, body, and Step 5a link. More than one distinct key: ask the user which ticket this PR is for; do not link all of them silently. No key: ask the user, as above, and show the branch-word draft title (see `compatibility`) with the question.
-- If `Dockerfile`, a Compose file (`docker-compose.yml`, `compose.yml`, or `compose.yaml`), or `composer.json` is missing, Step 2 cannot run. Stop, name the missing files, and ask: open without local checks, or stop? (Skip this only on the fast path above.) If the user says open without local checks: skip all of Step 2, go to Step 3, and in Step 3 and the PR body write “Local checks skipped: <missing files> absent. No code checks run.” If the user says stop: stop.
+- If `Dockerfile`, a Compose file (`docker-compose.yml`, `compose.yml`, or `compose.yaml`), or `composer.json` is missing, Step 2 local checks cannot run. Do not stop. Name the missing files, skip all of Step 2, go to Step 3, and in Step 3 and the PR body write “Local checks skipped: <missing files> absent. No code checks run.” (Skip this only on the fast path above, which already skips Step 2.)
 - Ask: “Who reviews this PR?” Use `--reviewer <name>` in Step 5 only if the user gives a name.
 - Booking-related means: changed files or the diff match `Booking|booking|Concurrency` (case-insensitive), or the user says it is booking-related. If unsure, ask the user.
 
 Show branch, base, ticket key, draft title and body, uncommitted files, the base-moved count, and the `git log origin/$CONFIRMED_BASE..HEAD` list. Wait for confirmation.
 
 ### 2. Stage first, then run checks before commit
+
+If Step 1 said local checks are skipped (missing `Dockerfile`, Compose file, or `composer.json`): do not run this step. Go to Step 3 and carry the skip note into the PR body.
 
 Stage the named files first, so the checks test exactly what will be committed. Pint runs with `--test` only. It reports errors; it does not fix files. If the user approves a Pint fix, re-stage the fixed files and run Step 2 again before commit.
 
@@ -283,7 +285,9 @@ echo "Branch URL: $BRANCH_URL"
 
 Then link the branch to the Jira ticket. Use one of these paths (first one that applies):
 
-1. **Jira tool call via the `atlassian` MCP server in `.mcp.json` (preferred):** Use its `createJiraIssueRemoteIssueLink` tool to add a web link on `$TICKET_KEY`. That tool is deferred on the v2 server: find it with the primary `discover` tool (search: "create Jira issue remote link"), then call it through `executeWrite` with `issueIdOrKey=$TICKET_KEY`, `url=$BRANCH_URL`, `title="Branch: $BRANCH"` (plus `summary`/`relationship` only if the schema asks; get `cloudId` from `getAccessibleAtlassianResources` only if the schema requires it). This is the "link the branch to the Jira ticket" action. If no `atlassian` server/tool is connected, fall through to path 2 or 3.
+1. **Jira tool call via the `atlassian` MCP server in `.mcp.json` (preferred):** Use its `createJiraIssueRemoteIssueLink` tool to add a web link on `$TICKET_KEY`. That tool is deferred on the v2 server: find it with the primary `discover` tool (search: "create Jira issue remote link"), then call it through `executeWrite` with `issueIdOrKey=$TICKET_KEY`, `url=$BRANCH_URL`, `title="Branch: $BRANCH"` (plus `summary`/`relationship` only if the schema asks; get `cloudId` from `getAccessibleAtlassianResources` only if the schema requires it). This is the "link the branch to the Jira ticket" action.
+   - If the `atlassian` server is not connected, or a call fails because you are not signed in (401, invalid token, auth required): tell the user "Sign in to Atlassian now, then tell me when you are done." Wait for the user. After the user confirms, try the tool call again. If it still fails, fall through to path 2 or 3.
+   - Never print tokens or secrets.
 2. **Jira REST API fallback:** If no Jira tool is available but `JIRA_BASE_URL`, `JIRA_EMAIL`, and `JIRA_API_TOKEN` are set, create the same remote link with the Jira REST API (set `BRANCH`, `TICKET_KEY`, and `BRANCH_URL` first if this is a new shell):
 
 ```bash
@@ -304,7 +308,7 @@ curl -sS -f -X POST \
   "$JIRA_BASE_URL/rest/api/3/issue/$TICKET_KEY/remotelink"
 ```
 
-3. **No Jira tool and no API credentials:** Do not fail the PR. Report: "PR created. Jira branch link skipped for $TICKET_KEY (no Jira tool call available and JIRA_BASE_URL/JIRA_EMAIL/JIRA_API_TOKEN not set). Add this branch link manually: $BRANCH_URL".
+3. **No Jira tool and no API credentials:** Do not fail the PR. Ask the user to sign in to Atlassian (OAuth) in their client and reload it, or to set `JIRA_BASE_URL`, `JIRA_EMAIL`, and `JIRA_API_TOKEN` for the REST API fallback. Wait for the user once. If they give credentials or confirm sign-in, retry path 1 or 2. If they cannot, report: "PR created. Jira branch link skipped for $TICKET_KEY (Atlassian not connected and no Jira REST API credentials). Add this branch link manually: $BRANCH_URL".
 
 Rules:
 - Only link when the branch name contains a ticket key (`<PROJECT>-<number>`, e.g. `SLK-123`). Do not guess a key from the title or body.
@@ -383,5 +387,5 @@ Delete the Jira line if there is no ticket key. Do not copy this note into the b
 
 - One review and a green pipeline are required before merging (README / ONBOARDING Phase 5).
 - If `gh` is missing or not logged in, run `gh auth login` first (needs `repo` scope).
-- Jira branch link (Step 5a): only when the branch name has a ticket key (`<PROJECT>-<number>`, e.g. `SLK-123`). Preferred path is a Jira tool call (`createJiraIssueRemoteIssueLink` on the `atlassian` server in `.mcp.json`, via `discover`/`executeWrite`) that adds the branch URL as a remote link on that ticket; the fallback is the Jira REST API (`JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN`). No tool and no credentials: report the skip and the manual branch URL; the PR still stands.
+- Jira branch link (Step 5a): only when the branch name has a ticket key (`<PROJECT>-<number>`, e.g. `SLK-123`). Preferred path is a Jira tool call (`createJiraIssueRemoteIssueLink` on the `atlassian` server in `.mcp.json`, via `discover`/`executeWrite`) that adds the branch URL as a remote link on that ticket. If Atlassian is not connected or not signed in, ask the user to sign in and reload, then retry. The fallback is the Jira REST API (`JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN`). If both fail, report the skip and the manual branch URL; the PR still stands.
 - This skill only opens a PR. If the user says “ship this”, clarify: this skill opens a PR; it does not merge or deploy.
