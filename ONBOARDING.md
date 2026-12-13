@@ -10,7 +10,8 @@
 4. [Phase 4: Sprint 0 Execution, the Booking-Lock Spike](#phase-4-sprint-0-execution-the-booking-lock-spike): decisions, transaction design, ADR-008
 5. [Supporting setup](#supporting-setup-sprint-0): frontend assets, queue worker, CI sketch
 6. [Phase 5: Day-to-Day Contribution & CI/CD Workflow](#phase-5-day-to-day-contribution--cicd-workflow): tickets, branches, checks, deploys
-7. [Troubleshooting](#troubleshooting) and [Who to ask](#who-to-ask)
+7. [Skills](#skills): agent skills in `.agents/skills/`
+8. [Troubleshooting](#troubleshooting) and [Who to ask](#who-to-ask)
 
 ## How to read this guide
 
@@ -683,6 +684,16 @@ Typical flow:
 - Doing overlap checks outside the transaction, or without a per-space write conflict.
 - Storing local-time datetimes. All stored times are UTC.
 - Treating `end` as inclusive. It is exclusive.
+
+## Skills
+
+Reusable agent skills live in `.agents/skills/<name>/SKILL.md`. When a request matches a skill's `description`, the agent loads that `SKILL.md` and follows its instructions.
+
+| Skill | Path | What it does | Trigger |
+| --- | --- | --- | --- |
+| `create-pr` | `.agents/skills/create-pr/SKILL.md` | Creates a GitHub pull request for the current branch with the `gh` CLI: runs Pint/Larastan/tests/Docker build (normal path), pushes, opens the PR into `develop` (title has the Jira ticket key when the branch has one; docs/ignore-only changes go direct), and reports CI status. Never merges, never pushes to `main` directly. | "create a PR", "open a PR", "raise a PR" |
+
+**Prerequisite:** `gh auth login` once (needs `repo` scope), with `git` installed. See `SETUP.md` for tooling versions.
 
 ## Troubleshooting
 
