@@ -86,6 +86,7 @@ Bookings are stored as `[start, end)` UTC intervals. Creating a booking runs in 
 - Secrets are managed in Infisical (`dev`, `staging`, `prod`) and synced to Render.
 - Edit secrets only in Infisical; the sync is one-way, so changes made directly in Render are not reflected back.
 - Never commit real secrets. `.env.example` lists the variable names only.
+- `.infisical.json` (created by `infisical init`) is per-developer local config and is **not committed**. After `infisical login`, run `infisical init` once to select the SlotLock project locally; see `SETUP.md` / `ONBOARDING.md` for the full flow.
 
 ## Contributing
 

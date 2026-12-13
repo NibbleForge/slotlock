@@ -1,0 +1,387 @@
+---
+name: create-pr
+description: Creates a GitHub pull request for the current branch using the gh CLI. Use when the user asks to create, open, submit, or raise a PR / pull request. Never merges. Docs-only changes with no flagged file go direct (see Fast path).
+compatibility: Requires git and authenticated GitHub CLI (gh auth login). Targets main by default. The PR title has a Jira ticket key only when the branch or user gives a real key. A ticket key in the branch means `<PROJECT>-<number>` anywhere in the name — `SLK-123` is one, and so is `APP-45` or `PROJ-9`: `printf '%s\n' "$BRANCH" | grep -Eoi '[A-Z]{2,}-[0-9]+' | sort -u`. With no key, the draft PR title is made from the branch words: drop a leading `<owner>/` segment if present, drop a leading `feat/`, `fix/`, `chore/`, `docs/`, `refactor/`, `test/`, or `hotfix/` prefix word if present, turn `-` and `_` into spaces, and keep the words as they are. Show that draft title in Step 1. If `Dockerfile`, a Compose file, or `composer.json` is absent (docs-only repo), the fast path can finish with no code checks; the normal path stops at the missing-file question in Step 1 and continues only if the user says to open without local checks. The Jira branch link (Step 5a) needs the `atlassian` MCP server from `.mcp.json` (tool `createJiraIssueRemoteIssueLink`, reached via `discover`/`executeWrite`) or the Jira REST API via `JIRA_BASE_URL`, `JIRA_EMAIL`, and `JIRA_API_TOKEN`; without one, Step 5a is reported as skipped and the PR still stands.
+---
+
+# Create a pull request
+
+Version: 1.13, updated 2026-12-13. If this file has no version line, you read a stale copy: stop and report it.
+
+## Guardrails
+
+- Never push to or merge into `main` directly, and never force-push. Never merge the PR.
+- Default base is `main`. Use another base only if the user confirms it in Step 1.
+- Stop on `main`, on `master`, or in detached HEAD (empty `git branch --show-current`).
+- Stage named files only. Never stage `.env`, `.env.*` (except `.env.example`), or `.infisical.json`.
+- If a check fails, stop and report the command and error. Do not fix it silently.
+- Stop on the first failing command. In bash, run blocks with `set -e` unless a line says otherwise. In PowerShell, check `$LASTEXITCODE` after each native command. The only commands allowed to fail are the `gh pr view` probes (fast path and Step 1), judged by their message, not their exit code; and the Step 5a Jira branch link, which is reported and skipped (see Step 5a) because the PR already exists by then.
+- Always generate a PR body file before creating the PR. Use the PR body template below. Fill Summary from the change and commits, add Jira line only if a real ticket key (`<PROJECT>-<number>`, e.g. `SLK-123`) exists (omit otherwise), write Test plan with exact commands/results or the fast-path note, complete the Config/secrets checklist, and write a one-line Risk.
+- Link Jira only from a real ticket key (`<PROJECT>-<number>`, e.g. `SLK-123`) found in the branch name (Step 5a). Never invent a key or a Jira site.
+
+## Fast path: docs-only files, no flagged file (direct)
+
+Run these quick checks first (bash; in PowerShell run the same git/gh commands one by one, checking `$LASTEXITCODE` after each). Do not use `set -e` in this block: the `gh pr view` probe may fail with “no pull requests found”, and that is success. Judge it by its message. Any other error: stop and report it.
+
+First set `CONFIRMED_BASE`. Default is `main`. If `origin/main` does not exist, stop and ask the user to choose a base, then set `CONFIRMED_BASE` to that choice. Do not run the diff with an invalid base.
+
+```bash
+git fetch origin --prune
+# Default base is main. If origin/main is missing, ask the user to choose a base and set CONFIRMED_BASE to that choice.
+CONFIRMED_BASE=main
+if ! git rev-parse --verify "origin/$CONFIRMED_BASE" >/dev/null 2>&1; then
+  echo "MISSING_BASE: origin/$CONFIRMED_BASE not found. Ask the user to choose a base."
+  echo "After the user chooses, run: CONFIRMED_BASE=<chosen-base>; git rev-parse --verify \"origin/$CONFIRMED_BASE\" >/dev/null && echo \"$CONFIRMED_BASE\" > /tmp/pr-confirmed-base"
+  exit 1
+fi
+echo "$CONFIRMED_BASE" > /tmp/pr-confirmed-base
+BRANCH=$(git branch --show-current)
+if [ -z "$BRANCH" ] || [ "$BRANCH" = "main" ] || [ "$BRANCH" = "master" ]; then echo "STOP: bad branch '$BRANCH'"; exit 1; fi
+gh auth status                     # stop if not logged in
+pr_out=$(gh pr view "$BRANCH" --json number,title,url,state 2>&1) || true   # keep stderr; judge by message
+echo "$pr_out"   # JSON output = a PR exists: stop and report its URL. Text with "no pull requests found" = continue. Any other text = stop and report it.
+git diff --name-only "origin/$CONFIRMED_BASE..HEAD" # committed files ahead of the confirmed base
+git status --porcelain -z          # uncommitted files, NUL-separated (safe for names with spaces)
+```
+
+PowerShell: write the confirmed base to `$env:TEMP\pr-confirmed-base` (`Set-Content "$env:TEMP\pr-confirmed-base" $CONFIRMED_BASE`) instead of `/tmp/pr-confirmed-base`.
+
+Files match in two groups:
+
+- **Safe:** path ends in `.md`, or is under `docs/` and is not a script or code file. Check both: the file has no executable bit (`test -x <file>` is false) and its extension is not in this list: `.sh`, `.bash`, `.py`, `.js`, `.ts`, `.php`, `.yml`, `.yaml`, `.json`, `.toml`. A file under `docs/` with one of those extensions, or with the executable bit set, is not safe; use the normal path.
+- **Flagged:** `.gitattributes`, `.dockerignore`, `.gitignore`, or `.ignore` (any folder) can change what Git tracks or what Docker builds. They are **not** direct. Show their diff, wait for the user to confirm, and if `.dockerignore` changed and a `Dockerfile` exists, run `docker build -t slotlock:local .` first. Note the confirm and build result in the body.
+
+Eligibility:
+
+- Every **committed** file ahead of the base must be safe, or flagged-and-confirmed above. If any committed file does not match, use the normal path.
+- **Uncommitted** safe files join the fast path and are committed. Uncommitted files that do not match stay unstaged, are named in your report, and do not block the fast path. If there is nothing to put in the PR (no committed and no matching uncommitted files), stop.
+- A secret file (`.env*` except `.env.example`, `.infisical.json`) never matches.
+- `.gitignore` is flagged, never safe: a bad rule can hide files from Git. The same rule applies to `.ignore`.
+
+If eligible and no flagged file is unconfirmed, create the PR directly:
+
+- Skip the reviewer question, the ticket-key question, both confirmations in Steps 1 and 3, the missing-file stop, and all Step 2 code checks.
+- Title and commit subject: use `<ticket-key>: <short>` only if the branch or user request has a real ticket key. If there is no key, use a short subject with no prefix. Never invent a key. Omit the Jira line in the body if there is no key.
+- Stage only the matching files by name (Step 4, including both secret scans: staged diff and committed range ahead of the base), commit if there are matching uncommitted files, push (Step 5), and create the PR with the confirmed base.
+- In the body, write in Test plan: “Docs/ignore-only change. No code checks run.” plus the `git diff --stat "origin/$CONFIRMED_BASE..HEAD"` result. For a flagged file, add its confirmation/build result.
+- Then do Step 5a (Jira branch link, if the branch name has a ticket key — `<PROJECT>-<number>`, e.g. `SLK-123`), then Step 6 (CI poll and mergeable check). Direct does not mean merge; one review still applies.
+
+If any committed file does not match, do not use this path. Use Steps 1–6 for the whole change. Never stage non-matching files on the fast path.
+
+## Steps
+
+### 1. Check state, then first confirmation (draft, no test results yet)
+
+```bash
+git fetch origin --prune
+BRANCH=$(git branch --show-current)
+if [ -z "$BRANCH" ] || [ "$BRANCH" = "main" ] || [ "$BRANCH" = "master" ]; then echo "STOP: bad branch '$BRANCH'"; exit 1; fi
+gh auth status
+git status --short
+git branch -r --list 'origin/main' 'origin/master'
+pr_out=$(gh pr view "$BRANCH" --json number,title,url,state 2>&1) || true   # keep stderr; judge by message
+echo "$pr_out"   # JSON = a PR exists: stop and report its URL. "no pull requests found" = continue. Any other text = stop and report it.
+git diff --cached --name-only      # files already staged; list them in the confirmation
+for f in Dockerfile docker-compose.yml compose.yml compose.yaml composer.json phpstan.neon phpstan.neon.dist .env.example; do test -e "$f" && echo "found: $f" || echo "missing: $f"; done   # missing is a report, not a stop by itself; the rules below decide
+```
+
+Set `CONFIRMED_BASE` only after you know the base exists:
+
+```bash
+CONFIRMED_BASE=main   # default base, reused by later blocks. If origin/main is missing, ask the user to choose a base and set CONFIRMED_BASE to that choice.
+if ! git rev-parse --verify "origin/$CONFIRMED_BASE" >/dev/null 2>&1; then
+  echo "MISSING_BASE: origin/$CONFIRMED_BASE not found. Ask the user to choose a base, set CONFIRMED_BASE to that choice, verify it exists, then re-run this block before the two git lines below."
+  exit 1
+fi
+echo "$CONFIRMED_BASE" > /tmp/pr-confirmed-base   # save the choice so later steps survive a restart
+# In Step 5, before use, reload it with no fallback (missing file = stop and re-run Step 1): CONFIRMED_BASE=$(cat /tmp/pr-confirmed-base 2>/dev/null); test -n "$CONFIRMED_BASE" || { echo "STOP: no confirmed base saved. Re-run Step 1."; exit 1; }
+# PowerShell: Set-Content "$env:TEMP\pr-confirmed-base" $CONFIRMED_BASE ; reload with $CONFIRMED_BASE = (Get-Content "$env:TEMP\pr-confirmed-base" -ErrorAction Stop).Trim()
+git log "origin/$CONFIRMED_BASE..HEAD" --oneline
+git rev-list --left-right --count "HEAD...origin/$CONFIRMED_BASE"
+```
+
+Rules:
+
+- If a PR already exists, report its URL and state. Do not create a second PR.
+- If `origin/main` is missing, ask the user to choose the base. Do not guess. Set `CONFIRMED_BASE` to the chosen base for all later commands.
+- If the right number in the `rev-list` output is not 0, the base has new commits after the branch point. The left number counts commits only in `HEAD`. The right number counts commits only in `origin/$CONFIRMED_BASE`. A non-zero right number means the branch started from an older base. Show it in the confirmation and ask: continue, or rebase by hand first? This skill does not rebase.
+- If files are already staged (`git diff --cached --name-only` is not empty), list them in the confirmation. Ask: include them in this PR, or unstage them first? Do not mix them in silently.
+- If the branch has no ticket key (e.g. `kryss/feat/add-repo-hygiene-rules`), ask for it. Never invent one. A ticket key in the branch means a `<PROJECT>-<number>` key anywhere in the name — `SLK-123` is one, and so is `APP-45` or `PROJ-9`: `printf '%s\n' "$BRANCH" | grep -Eoi '[A-Z]{2,}-[0-9]+' | sort -u`. One key: that is the ticket key for the title, body, and Step 5a link. More than one distinct key: ask the user which ticket this PR is for; do not link all of them silently. No key: ask the user, as above, and show the branch-word draft title (see `compatibility`) with the question.
+- If `Dockerfile`, a Compose file (`docker-compose.yml`, `compose.yml`, or `compose.yaml`), or `composer.json` is missing, Step 2 cannot run. Stop, name the missing files, and ask: open without local checks, or stop? (Skip this only on the fast path above.) If the user says open without local checks: skip all of Step 2, go to Step 3, and in Step 3 and the PR body write “Local checks skipped: <missing files> absent. No code checks run.” If the user says stop: stop.
+- Ask: “Who reviews this PR?” Use `--reviewer <name>` in Step 5 only if the user gives a name.
+- Booking-related means: changed files or the diff match `Booking|booking|Concurrency` (case-insensitive), or the user says it is booking-related. If unsure, ask the user.
+
+Show branch, base, ticket key, draft title and body, uncommitted files, the base-moved count, and the `git log origin/$CONFIRMED_BASE..HEAD` list. Wait for confirmation.
+
+### 2. Stage first, then run checks before commit
+
+Stage the named files first, so the checks test exactly what will be committed. Pint runs with `--test` only. It reports errors; it does not fix files. If the user approves a Pint fix, re-stage the fixed files and run Step 2 again before commit.
+
+```bash
+set -e
+git add <file1> <file2>      # name each file, never -A
+git diff --cached --stat
+git diff --name-only         # unstaged changes to tracked files
+git status --short           # all leftovers, staged and unstaged
+git ls-files --others --exclude-standard   # untracked files; `git diff` alone misses these
+# If a file is staged and also listed as unstaged or untracked above, stop and report it.
+```
+
+```bash
+set -e
+docker compose config --services   # must list app and mongo. If missing, stop. Do not guess names.
+docker compose up -d --build   # --build: tests must run the image built from the staged files, not a stale image
+docker compose ps
+docker compose exec -T mongo mongosh --quiet --eval 'rs.status().ok'                  # expected: 1
+docker compose exec -T mongo mongosh --quiet --eval 'rs.status().members[0].stateStr' # expected: PRIMARY
+```
+
+An error from `rs.status()` means the replica set is not ready or not started. Stop and report the exact error. Do not run booking tests on a standalone MongoDB.
+
+```bash
+set -e
+docker compose exec -T app ./vendor/bin/pint --test
+docker compose exec -T app ./vendor/bin/phpstan analyse --memory-limit=1G
+docker compose exec -T app php artisan test
+docker build -t slotlock:local .
+```
+
+If booking-related, also repeat concurrency tests 20 times; stop at first failure and make the step fail. Bash (the `exit 1` is important: `|| break` alone exits the loop with success and hides the failure):
+
+```bash
+for i in $(seq 1 20); do
+  docker compose exec -T app php artisan test --filter=Concurrency || { echo "concurrency run $i failed"; exit 1; }
+done
+```
+
+PowerShell:
+
+```powershell
+for ($i = 1; $i -le 20; $i++) {
+  docker compose exec -T app php artisan test --filter=Concurrency
+  if ($LASTEXITCODE -ne 0) { Write-Host "concurrency run $i failed"; exit 1 }
+}
+```
+
+### 3. Second confirmation, with real test results
+
+Before this step, re-check that no file changed during the test run:
+
+```bash
+git diff --name-only                 # unstaged changes to tracked files
+git ls-files --others --exclude-standard   # new untracked files
+```
+
+Stop only if a file that is staged also appears above: its staged copy is stale. Re-stage it by name and run Step 2 again. Do not confirm with a stale staged copy. Unrelated unstaged or untracked files do not stop this step; name them in the confirmation and leave them unstaged.
+
+Show the final title, final body with actual Step 2 commands and results, staged file list (`git diff --cached --stat`), base, and reviewer. Wait for confirmation before commit, push, or create.
+
+### 4. Secret scan, then commit the staged files
+
+Scan the staged diff first. A docs file can contain a secret. The pattern is narrow on purpose: it looks for a secret value after `:` or `=`, a private key header, or a known token prefix. A normal word such as “token” or “secret” in a sentence does **not** match. If the scan finds a match, stop, show the match, and ask the user. Proceed only if the user confirms it is not a real secret. If it is a real secret, stop and do not commit. “Scan clean” means only that the pattern found nothing. The pipe keeps only added lines (lines starting with `+`, except the `+++` file header), so deleting a secret does not trigger a false stop.  The pattern allows spaces and quotes after `:` or `=`, so `password: value` and `"token": "value"` are caught. It still does not match a bare word like token in a sentence. The Bash pattern writes the single quote as `'"'"'` inside the single-quoted string. Do not simplify it to `["']`: the shell ends the string at the inner quote and the pattern changes. **PowerShell must not copy the Bash pattern** — `Select-String` takes a .NET regex, and Bash quote-escaping breaks it. Use the PowerShell pattern below, which writes the quote plainly as `["']`. Always also scan committed files ahead of the base (second command below), on both the fast and normal paths. Bash:
+
+```bash
+set -o pipefail
+diff_out=$(git diff --cached) || { echo "scan failed (git diff): stop and report it"; exit 1; }
+scan_rc=0
+printf '%s\n' "$diff_out" | grep '^+' | grep -Ev '^\+\+\+' | grep -Ein '(api[_-]?key|password|passwd|token)["'"'"']?\s*[:=]\s*["'"'"']?[^ \t"'"'"',}]+|BEGIN [A-Z ]*PRIVATE KEY|ghp_[A-Za-z0-9]|github_pat_|sk-[A-Za-z0-9]{10,}' || scan_rc=$?
+if [ $scan_rc -eq 0 ]; then echo "SCAN MATCH: stop, show the match, ask the user"; exit 1; fi
+if [ $scan_rc -eq 1 ]; then echo "scan clean (staged)"; else echo "scan failed (rc=$scan_rc): stop and report it"; exit 1; fi
+# scan_rc 0 = match found: stop. scan_rc 1 = no match: clean. A failed `git diff` stops above. Never use `|| echo "scan clean"` alone.
+
+diff_out=$(git diff "origin/$CONFIRMED_BASE..HEAD") || { echo "scan failed (git diff): stop and report it"; exit 1; }
+scan_rc=0
+printf '%s\n' "$diff_out" | grep '^+' | grep -Ev '^\+\+\+' | grep -Ein '(api[_-]?key|password|passwd|token)["'"'"']?\s*[:=]\s*["'"'"']?[^ \t"'"'"',}]+|BEGIN [A-Z ]*PRIVATE KEY|ghp_[A-Za-z0-9]|github_pat_|sk-[A-Za-z0-9]{10,}' || scan_rc=$?
+if [ $scan_rc -eq 0 ]; then echo "SCAN MATCH: stop, show the match, ask the user"; exit 1; fi
+if [ $scan_rc -eq 1 ]; then echo "scan clean (committed range)"; else echo "scan failed (rc=$scan_rc): stop and report it"; exit 1; fi
+
+git commit -m "<ticket-key>: short description"   # use the confirmed key. If there is no ticket key, use a short subject with no prefix (see Step 5). Never invent a key.
+```
+
+PowerShell (use this pattern, not the Bash one):
+
+```powershell
+$pattern = '(api[_-]?key|password|passwd|token)["'']?\s*[:=]\s*["'']?[^\s"'',}]+|BEGIN [A-Z ]*PRIVATE KEY|ghp_[A-Za-z0-9]|github_pat_|sk-[A-Za-z0-9]{10,}'
+$lines = git diff --cached | Where-Object { $_ -match '^\+' -and $_ -notmatch '^\+\+\+' }
+$match = $lines | Select-String -Pattern $pattern
+if ($match) { $match; Write-Host "SCAN MATCH: stop, show the match, ask the user"; exit 1 }
+Write-Host "scan clean (staged)"
+# committed range (both paths):
+$lines = git diff "origin/$CONFIRMED_BASE..HEAD" | Where-Object { $_ -match '^\+' -and $_ -notmatch '^\+\+\+' }
+$match = $lines | Select-String -Pattern $pattern
+if ($match) { $match; Write-Host "SCAN MATCH: stop, show the match, ask the user"; exit 1 }
+Write-Host "scan clean (committed range)"
+```
+
+Leave files that do not belong to this ticket unstaged, and name them in your report.
+
+### 5. Push, then create the PR
+
+Before push, if `origin/<branch>` exists, check behind/ahead. If behind or diverged, stop and report. Never force-push.
+
+```bash
+set -e
+BRANCH=$(git branch --show-current)
+if [ -z "$BRANCH" ] || [ "$BRANCH" = "main" ] || [ "$BRANCH" = "master" ]; then echo "STOP: bad branch '$BRANCH'"; exit 1; fi
+CONFIRMED_BASE=$(cat /tmp/pr-confirmed-base 2>/dev/null)   # reload the Step 1 choice; shell variables do not survive a restart. No fallback to main: a missing file means confirm the base again in Step 1.
+if [ -z "$CONFIRMED_BASE" ]; then echo "STOP: no confirmed base saved (/tmp/pr-confirmed-base missing). Re-run Step 1."; exit 1; fi
+# PowerShell: $CONFIRMED_BASE = (Get-Content "$env:TEMP\pr-confirmed-base" -ErrorAction Stop).Trim() ; if (-not $CONFIRMED_BASE) { Write-Host "STOP: no confirmed base saved. Re-run Step 1."; exit 1 }
+git rev-parse --verify "origin/$CONFIRMED_BASE" >/dev/null || { echo "MISSING_BASE: origin/$CONFIRMED_BASE not found. Stop and re-run Step 1."; exit 1; }
+commits=$(git log "origin/$CONFIRMED_BASE..HEAD" --oneline)
+if [ -z "$commits" ]; then echo "STOP: no commits ahead of origin/$CONFIRMED_BASE"; exit 1; fi
+echo "$commits"
+if git rev-parse --verify "origin/$BRANCH" >/dev/null 2>&1; then
+  counts=$(git rev-list --left-right --count "HEAD...origin/$BRANCH")
+  left=$(echo "$counts" | awk '{print $1}'); right=$(echo "$counts" | awk '{print $2}')
+  if [ "$right" -ne 0 ]; then echo "STOP: remote branch is behind or diverged (ahead $left, behind $right). Never force-push."; exit 1; fi
+else
+  echo "no remote branch yet: first push creates it"
+fi
+git push -u origin HEAD
+```
+
+Generate the PR body now from the PR body template (fill Summary, Jira only if key, Test plan, Config/secrets, Risk). Write the body to a temp file outside the repo. Linux/macOS: `BODY=$(mktemp)`. Windows PowerShell: `$BODY = Join-Path $env:TEMP ("pr-body-" + [guid]::NewGuid() + ".md")`. Delete it after use.
+
+Title rules (all paths): if there is a real ticket key, use `--title "<ticket-key>: short description"`. If there is no ticket key, use `--title "short description"` with no prefix. Never invent a key. The same rule applies to the commit subject in Step 4.
+
+```bash
+gh pr create \
+  --base "$CONFIRMED_BASE" \
+  --title "<ticket-key>: short description" \
+  --body-file "$BODY"
+# Add --reviewer <name> only if the user gave a name in Step 1.
+# With no ticket key: --title "short description" (no prefix)
+```
+
+`$CONFIRMED_BASE` is the base from Step 1. Never copy `main` from an example.
+
+### 5a. Link the branch to the Jira ticket (only when the branch has a ticket key)
+
+Run this after Step 5 (the PR exists and the branch is pushed). Do not run it on a branch with no ticket key.
+
+```bash
+set -e
+BRANCH=$(git branch --show-current)
+TICKET_KEYS=$(printf '%s\n' "$BRANCH" | grep -Eoi '[A-Z]{2,}-[0-9]+' | sort -u || true)
+KEY_COUNT=$(printf '%s\n' "$TICKET_KEYS" | sed '/^$/d' | wc -l | tr -d ' ')
+if [ "$KEY_COUNT" -eq 0 ]; then
+  echo "No ticket key in branch name: skip Jira branch link."
+  exit 0
+fi
+if [ "$KEY_COUNT" -gt 1 ]; then
+  echo "STOP: more than one ticket key in branch name ($TICKET_KEYS). Ask the user which ticket to link."
+  exit 1
+fi
+TICKET_KEY="$TICKET_KEYS"
+REMOTE_URL=$(git remote get-url origin)
+# Convert SSH or HTTPS remote to a browser URL.
+REPO_WEB_URL=$(printf '%s\n' "$REMOTE_URL" | sed -E 's#^git@github.com:#https://github.com/#; s#\.git$##')
+BRANCH_URL="$REPO_WEB_URL/tree/$BRANCH"
+echo "Ticket: $TICKET_KEY"
+echo "Branch URL: $BRANCH_URL"
+```
+
+Then link the branch to the Jira ticket. Use one of these paths (first one that applies):
+
+1. **Jira tool call via the `atlassian` MCP server in `.mcp.json` (preferred):** Use its `createJiraIssueRemoteIssueLink` tool to add a web link on `$TICKET_KEY`. That tool is deferred on the v2 server: find it with the primary `discover` tool (search: "create Jira issue remote link"), then call it through `executeWrite` with `issueIdOrKey=$TICKET_KEY`, `url=$BRANCH_URL`, `title="Branch: $BRANCH"` (plus `summary`/`relationship` only if the schema asks; get `cloudId` from `getAccessibleAtlassianResources` only if the schema requires it). This is the "link the branch to the Jira ticket" action. If no `atlassian` server/tool is connected, fall through to path 2 or 3.
+2. **Jira REST API fallback:** If no Jira tool is available but `JIRA_BASE_URL`, `JIRA_EMAIL`, and `JIRA_API_TOKEN` are set, create the same remote link with the Jira REST API (set `BRANCH`, `TICKET_KEY`, and `BRANCH_URL` first if this is a new shell):
+
+```bash
+set -e
+: "${JIRA_BASE_URL:?missing JIRA_BASE_URL}"
+: "${JIRA_EMAIL:?missing JIRA_EMAIL}"
+: "${JIRA_API_TOKEN:?missing JIRA_API_TOKEN}"
+BRANCH=$(git branch --show-current)
+TICKET_KEY=$(printf '%s\n' "$BRANCH" | grep -Eoi '[A-Z]{2,}-[0-9]+' | head -n 1)
+if [ -z "$TICKET_KEY" ]; then echo "No ticket key in branch name: skip Jira branch link."; exit 0; fi
+REMOTE_URL=$(git remote get-url origin)
+REPO_WEB_URL=$(printf '%s\n' "$REMOTE_URL" | sed -E 's#^git@github.com:#https://github.com/#; s#\.git$##')
+BRANCH_URL="$REPO_WEB_URL/tree/$BRANCH"
+curl -sS -f -X POST \
+  -H "Content-Type: application/json" \
+  -u "$JIRA_EMAIL:$JIRA_API_TOKEN" \
+  --data "{\"object\":{\"url\":\"$BRANCH_URL\",\"title\":\"Branch: $BRANCH\"}}" \
+  "$JIRA_BASE_URL/rest/api/3/issue/$TICKET_KEY/remotelink"
+```
+
+3. **No Jira tool and no API credentials:** Do not fail the PR. Report: "PR created. Jira branch link skipped for $TICKET_KEY (no Jira tool call available and JIRA_BASE_URL/JIRA_EMAIL/JIRA_API_TOKEN not set). Add this branch link manually: $BRANCH_URL".
+
+Rules:
+- Only link when the branch name contains a ticket key (`<PROJECT>-<number>`, e.g. `SLK-123`). Do not guess a key from the title or body.
+- Link the branch URL (`/tree/<branch>`), not the PR URL, so the Jira ticket points to the branch line.
+- If the Jira tool call or API call fails, report the error and the branch URL. Do not roll back the PR.
+- Do not post secrets to logs. Do not print `JIRA_API_TOKEN`.
+
+### 6. Report PR URL and CI, with a real time limit
+
+`gh pr checks --watch` has no timeout flag. Poll instead, for at most 600 seconds total. Bash:
+
+```bash
+deadline=$((SECONDS + 600)); retries=0
+empty_reads=0
+while [ $SECONDS -lt $deadline ]; do
+  out=$(gh pr checks 2>&1); echo "$out"
+  if [ -z "$out" ]; then empty_reads=$((empty_reads + 1)); [ $empty_reads -le 6 ] && { sleep 10; continue; }; fi  # 60s grace for CI to register its checks
+  empty_reads=0
+  if echo "$out" | grep -Eq 'pending|running'; then sleep 10; continue; fi
+  # A named check with "fail" is a real failure: break at once. A gh/network error (dial, timeout, HTTP, connection) gets up to 3 retries.
+  if echo "$out" | grep -Eqi 'dial|timeout|connection|HTTP [0-9]' && ! echo "$out" | grep -Eqi 'fail'; then
+    retries=$((retries + 1)); [ $retries -le 3 ] && { sleep 10; continue; }
+  fi
+  break
+done
+gh pr view --json mergeable,mergeStateStatus,url
+```
+
+PowerShell:
+
+```powershell
+$deadline = (Get-Date).AddSeconds(600); $retries = 0; $emptyReads = 0
+do {
+  $out = gh pr checks 2>&1
+  $out
+  if ([string]::IsNullOrWhiteSpace(($out -join ""))) { $emptyReads++; if ($emptyReads -le 6) { Start-Sleep 10; continue } }  # 60s grace for CI to register its checks
+  $emptyReads = 0
+  $text = $out -join "`n"   # join first: -match/-notmatch on the raw array matches per line, not the whole output
+  if ($text -match 'pending|running') { Start-Sleep 10; continue }
+  # A named check with "fail" is a real failure: break at once. A gh/network error gets up to 3 retries.
+  if (($text -match 'dial|timeout|connection|HTTP \d') -and ($text -notmatch 'fail')) {
+    $retries++
+    if ($retries -le 3) { Start-Sleep 10; continue }
+  }
+  break
+} while ((Get-Date) -lt $deadline)
+gh pr view --json mergeable,mergeStateStatus,url
+```
+
+- If `mergeable` is `CONFLICTING`, report it and stop. This skill never resolves conflicts or merges.
+- On check failure, report the failed check name and output (`gh pr checks`, `gh run view --log-failed`).
+- If `gh pr checks` reports no checks (empty output or “no checks reported”), say so in the report: “No CI checks reported.” Do not present it as all checks passed.
+- Report any check still running when time ends. Do not retry until green.
+- Report the Step 5a Jira branch link result with the PR URL: ticket key (`<PROJECT>-<number>`, e.g. `SLK-123`), branch URL, and linked or skipped (and why). If Step 5a was skipped because the branch has no ticket key, say that.
+
+## PR body template
+
+Delete the Jira line if there is no ticket key. Do not copy this note into the body.
+
+```markdown
+**Summary** — what changed and why
+
+**Jira:** <ticket-key>
+
+**Test plan** — exact commands run and results (booking-related: concurrency repeat count; fast path: “Docs/ignore-only change. No code checks run.”)
+
+**Config/secrets changes**
+- [ ] No new variables, or:
+- [ ] Name added to `.env.example`
+- [ ] Value added in Infisical `dev`, `staging`, and `prod`
+
+**Risk if this breaks** — one line: what breaks, and how we notice it
+```
+
+## Notes
+
+- One review and a green pipeline are required before merging (README / ONBOARDING Phase 5).
+- If `gh` is missing or not logged in, run `gh auth login` first (needs `repo` scope).
+- Jira branch link (Step 5a): only when the branch name has a ticket key (`<PROJECT>-<number>`, e.g. `SLK-123`). Preferred path is a Jira tool call (`createJiraIssueRemoteIssueLink` on the `atlassian` server in `.mcp.json`, via `discover`/`executeWrite`) that adds the branch URL as a remote link on that ticket; the fallback is the Jira REST API (`JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN`). No tool and no credentials: report the skip and the manual branch URL; the PR still stands.
+- This skill only opens a PR. If the user says “ship this”, clarify: this skill opens a PR; it does not merge or deploy.

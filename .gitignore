@@ -1,0 +1,7 @@
+# Local env files (secrets) — never commit. Keep .env.example as the name-only template.
+.env
+.env.*
+!.env.example
+
+# Per-developer Infisical workspace binding (created by `infisical init`) — not committed.
+.infisical.json
