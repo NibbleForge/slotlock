@@ -1,18 +1,18 @@
 ---
 name: create-pr
 description: Creates a GitHub pull request for the current branch using the gh CLI. Use when the user asks to create, open, submit, or raise a PR / pull request. Never merges. Docs-only changes with no flagged file go direct (see Fast path).
-compatibility: Requires git and authenticated GitHub CLI (gh auth login). Targets main by default. The PR title has a Jira ticket key only when the branch or user gives a real key. A ticket key in the branch means `<PROJECT>-<number>` anywhere in the name — `SLK-123` is one, and so is `APP-45` or `PROJ-9`: `printf '%s\n' "$BRANCH" | grep -Eoi '[A-Z]{2,}-[0-9]+' | sort -u`. With no key, the draft PR title is made from the branch words: drop a leading `<owner>/` segment if present, drop a leading `feat/`, `fix/`, `chore/`, `docs/`, `refactor/`, `test/`, or `hotfix/` prefix word if present, turn `-` and `_` into spaces, and keep the words as they are. Show that draft title in Step 1. If `Dockerfile`, a Compose file, or `composer.json` is absent (docs-only repo), Step 2 local checks cannot run. Skip Step 2, say "Local checks skipped: <missing files> absent. No code checks run." in Step 3 and the PR body, and continue. The Jira work in Step 5a links the branch URL to the ticket and, when the PR exists, also sends the PR link to that ticket. Use the `atlassian` MCP server from `.mcp.json` (tool `createJiraIssueRemoteIssueLink`, reached via `discover`/`executeWrite`) for the branch link, and use the same server's comment tool, or the Jira REST API via `JIRA_BASE_URL`, `JIRA_EMAIL`, and `JIRA_API_TOKEN`, to post the PR link as a comment or remote link on the ticket. If the Atlassian MCP server is not connected, tell the user to sign in to Atlassian and reload the client, then continue with the rest of Step 5a; if it is still not connected, report the skip and the PR still stands.
+compatibility: Requires git and authenticated GitHub CLI (gh auth login). Targets dev by default. The PR title has a Jira ticket key only when the branch or user gives a real key. A ticket key in the branch means `<PROJECT>-<number>` anywhere in the name — `SLK-123` is one, and so is `APP-45` or `PROJ-9`: `printf '%s\n' "$BRANCH" | grep -Eoi '[A-Z]{2,}-[0-9]+' | sort -u`. With no key, the draft PR title is made from the branch words: drop a leading `<owner>/` segment if present, drop a leading `feat/`, `fix/`, `chore/`, `docs/`, `refactor/`, `test/`, or `hotfix/` prefix word if present, turn `-` and `_` into spaces, and keep the words as they are. Show that draft title in Step 1. If `Dockerfile`, a Compose file, or `composer.json` is absent (docs-only repo), Step 2 local checks cannot run. Skip Step 2, say "Local checks skipped: <missing files> absent. No code checks run." in Step 3 and the PR body, and continue. The Jira work in Step 5a links the branch URL to the ticket and, when the PR exists, also sends the PR link to that ticket. Use the `atlassian` MCP server from `.mcp.json` (tool `createJiraIssueRemoteIssueLink`, reached via `discover`/`executeWrite`) for the branch link, and use the same server's comment tool, or the Jira REST API via `JIRA_BASE_URL`, `JIRA_EMAIL`, and `JIRA_API_TOKEN`, to post the PR link as a comment or remote link on the ticket. If the Atlassian MCP server is not connected, tell the user to sign in to Atlassian and reload the client, then continue with the rest of Step 5a; if it is still not connected, report the skip and the PR still stands.
 ---
 
 # Create a pull request
 
-Version: 1.15, updated 2026-12-13. If this file has no version line, you read a stale copy: stop and report it.
+Version: 1.16, updated 2026-12-15. If this file has no version line, you read a stale copy: stop and report it.
 
 ## Guardrails
 
-- Never push to or merge into `main` directly, and never force-push. Never merge the PR.
-- Default base is `main`. Use another base only if the user confirms it in Step 1.
-- Stop on `main`, on `master`, or in detached HEAD (empty `git branch --show-current`).
+- Never push to or merge into `dev` or `main` directly, and never force-push. Never merge the PR.
+- Default base is `dev`. Use another base only if the user confirms it in Step 1.
+- Stop on `dev`, on `main`, on `master`, or in detached HEAD (empty `git branch --show-current`).
 - Stage named files only. Never stage `.env`, `.env.*` (except `.env.example`), or `.infisical.json`.
 - If a check fails, stop and report the command and error. Do not fix it silently.
 - Stop on the first failing command. In bash, run blocks with `set -e` unless a line says otherwise. In PowerShell, check `$LASTEXITCODE` after each native command. The only commands allowed to fail are the `gh pr view` probes (fast path and Step 1), judged by their message, not their exit code; and the Step 5a Jira branch link, which is reported and skipped (see Step 5a) because the PR already exists by then.
@@ -23,12 +23,12 @@ Version: 1.15, updated 2026-12-13. If this file has no version line, you read a 
 
 Run these quick checks first (bash; in PowerShell run the same git/gh commands one by one, checking `$LASTEXITCODE` after each). Do not use `set -e` in this block: the `gh pr view` probe may fail with “no pull requests found”, and that is success. Judge it by its message. Any other error: stop and report it.
 
-First set `CONFIRMED_BASE`. Default is `main`. If `origin/main` does not exist, stop and ask the user to choose a base, then set `CONFIRMED_BASE` to that choice. Do not run the diff with an invalid base.
+First set `CONFIRMED_BASE`. Default is `dev`. If `origin/dev` does not exist, stop and ask the user to choose a base, then set `CONFIRMED_BASE` to that choice. Do not run the diff with an invalid base.
 
 ```bash
 git fetch origin --prune
-# Default base is main. If origin/main is missing, ask the user to choose a base and set CONFIRMED_BASE to that choice.
-CONFIRMED_BASE=main
+# Default base is dev. If origin/dev is missing, ask the user to choose a base and set CONFIRMED_BASE to that choice.
+CONFIRMED_BASE=dev
 if ! git rev-parse --verify "origin/$CONFIRMED_BASE" >/dev/null 2>&1; then
   echo "MISSING_BASE: origin/$CONFIRMED_BASE not found. Ask the user to choose a base."
   echo "After the user chooses, run: CONFIRMED_BASE=<chosen-base>; git rev-parse --verify \"origin/$CONFIRMED_BASE\" >/dev/null && echo \"$CONFIRMED_BASE\" > /tmp/pr-confirmed-base"
@@ -36,7 +36,7 @@ if ! git rev-parse --verify "origin/$CONFIRMED_BASE" >/dev/null 2>&1; then
 fi
 echo "$CONFIRMED_BASE" > /tmp/pr-confirmed-base
 BRANCH=$(git branch --show-current)
-if [ -z "$BRANCH" ] || [ "$BRANCH" = "main" ] || [ "$BRANCH" = "master" ]; then echo "STOP: bad branch '$BRANCH'"; exit 1; fi
+if [ -z "$BRANCH" ] || [ "$BRANCH" = "dev" ] || [ "$BRANCH" = "main" ] || [ "$BRANCH" = "master" ]; then echo "STOP: bad branch '$BRANCH'"; exit 1; fi
 gh auth status                     # stop if not logged in
 pr_out=$(gh pr view "$BRANCH" --json number,title,url,state 2>&1) || true   # keep stderr; judge by message
 echo "$pr_out"   # JSON output = a PR exists: stop and report its URL. Text with "no pull requests found" = continue. Any other text = stop and report it.
@@ -75,10 +75,10 @@ If any committed file does not match, do not use this path. Use Steps 1–6 for 
 ```bash
 git fetch origin --prune
 BRANCH=$(git branch --show-current)
-if [ -z "$BRANCH" ] || [ "$BRANCH" = "main" ] || [ "$BRANCH" = "master" ]; then echo "STOP: bad branch '$BRANCH'"; exit 1; fi
+if [ -z "$BRANCH" ] || [ "$BRANCH" = "dev" ] || [ "$BRANCH" = "main" ] || [ "$BRANCH" = "master" ]; then echo "STOP: bad branch '$BRANCH'"; exit 1; fi
 gh auth status
 git status --short
-git branch -r --list 'origin/main' 'origin/master'
+git branch -r --list 'origin/dev' 'origin/main' 'origin/master'
 pr_out=$(gh pr view "$BRANCH" --json number,title,url,state 2>&1) || true   # keep stderr; judge by message
 echo "$pr_out"   # JSON = a PR exists: stop and report its URL. "no pull requests found" = continue. Any other text = stop and report it.
 git diff --cached --name-only      # files already staged; list them in the confirmation
@@ -88,7 +88,7 @@ for f in Dockerfile docker-compose.yml compose.yml compose.yaml composer.json ph
 Set `CONFIRMED_BASE` only after you know the base exists:
 
 ```bash
-CONFIRMED_BASE=main   # default base, reused by later blocks. If origin/main is missing, ask the user to choose a base and set CONFIRMED_BASE to that choice.
+CONFIRMED_BASE=dev   # default base, reused by later blocks. If origin/dev is missing, ask the user to choose a base and set CONFIRMED_BASE to that choice.
 if ! git rev-parse --verify "origin/$CONFIRMED_BASE" >/dev/null 2>&1; then
   echo "MISSING_BASE: origin/$CONFIRMED_BASE not found. Ask the user to choose a base, set CONFIRMED_BASE to that choice, verify it exists, then re-run this block before the two git lines below."
   exit 1
@@ -103,7 +103,7 @@ git rev-list --left-right --count "HEAD...origin/$CONFIRMED_BASE"
 Rules:
 
 - If a PR already exists, report its URL and state. Do not create a second PR.
-- If `origin/main` is missing, ask the user to choose the base. Do not guess. Set `CONFIRMED_BASE` to the chosen base for all later commands.
+- If `origin/dev` is missing, ask the user to choose the base. Do not guess. Set `CONFIRMED_BASE` to the chosen base for all later commands.
 - If the right number in the `rev-list` output is not 0, the base has new commits after the branch point. The left number counts commits only in `HEAD`. The right number counts commits only in `origin/$CONFIRMED_BASE`. A non-zero right number means the branch started from an older base. Show it in the confirmation and ask: continue, or rebase by hand first? This skill does not rebase.
 - If files are already staged (`git diff --cached --name-only` is not empty), list them in the confirmation. Ask: include them in this PR, or unstage them first? Do not mix them in silently.
 - If the branch has no ticket key (e.g. `kryss/feat/add-repo-hygiene-rules`), ask for it. Never invent one. A ticket key in the branch means a `<PROJECT>-<number>` key anywhere in the name — `SLK-123` is one, and so is `APP-45` or `PROJ-9`: `printf '%s\n' "$BRANCH" | grep -Eoi '[A-Z]{2,}-[0-9]+' | sort -u`. One key: that is the ticket key for the title, body, and Step 5a link. More than one distinct key: ask the user which ticket this PR is for; do not link all of them silently. No key: ask the user, as above, and show the branch-word draft title (see `compatibility`) with the question.
@@ -224,8 +224,8 @@ Before push, if `origin/<branch>` exists, check behind/ahead. If behind or diver
 ```bash
 set -e
 BRANCH=$(git branch --show-current)
-if [ -z "$BRANCH" ] || [ "$BRANCH" = "main" ] || [ "$BRANCH" = "master" ]; then echo "STOP: bad branch '$BRANCH'"; exit 1; fi
-CONFIRMED_BASE=$(cat /tmp/pr-confirmed-base 2>/dev/null)   # reload the Step 1 choice; shell variables do not survive a restart. No fallback to main: a missing file means confirm the base again in Step 1.
+if [ -z "$BRANCH" ] || [ "$BRANCH" = "dev" ] || [ "$BRANCH" = "main" ] || [ "$BRANCH" = "master" ]; then echo "STOP: bad branch '$BRANCH'"; exit 1; fi
+CONFIRMED_BASE=$(cat /tmp/pr-confirmed-base 2>/dev/null)   # reload the Step 1 choice; shell variables do not survive a restart. No fallback to dev: a missing file means confirm the base again in Step 1.
 if [ -z "$CONFIRMED_BASE" ]; then echo "STOP: no confirmed base saved (/tmp/pr-confirmed-base missing). Re-run Step 1."; exit 1; fi
 # PowerShell: $CONFIRMED_BASE = (Get-Content "$env:TEMP\pr-confirmed-base" -ErrorAction Stop).Trim() ; if (-not $CONFIRMED_BASE) { Write-Host "STOP: no confirmed base saved. Re-run Step 1."; exit 1 }
 git rev-parse --verify "origin/$CONFIRMED_BASE" >/dev/null || { echo "MISSING_BASE: origin/$CONFIRMED_BASE not found. Stop and re-run Step 1."; exit 1; }
@@ -255,7 +255,7 @@ gh pr create \
 # With no ticket key: --title "short description" (no prefix)
 ```
 
-`$CONFIRMED_BASE` is the base from Step 1. Never copy `main` from an example.
+`$CONFIRMED_BASE` is the base from Step 1. Never copy `dev` from an example.
 
 ### 5a. Link the branch to the Jira ticket, then send the PR link to that ticket (only when the branch has a ticket key)
 
