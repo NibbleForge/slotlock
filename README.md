@@ -127,8 +127,8 @@ The suite includes **concurrency tests** that fire parallel booking requests at 
 
 ## Project documentation
 
-- Project plan (`docs/project-plan.md`, to be created in Sprint 0): scope, architecture, backlog, delivery plan, risks
-- Architecture Decision Records (`docs/adr/`, to be created in Sprint 0): why key decisions were made
+- [Project plan](docs/project-plan.md): scope, architecture, backlog, delivery plan, risks
+- [Architecture Decision Records](docs/adr/): why key decisions were made
 
 ## How double-booking is prevented
 
@@ -139,7 +139,7 @@ Bookings are stored as `[start, end)` UTC intervals. Creating a booking runs in 
 - Tickets live in Jira. Branch names: `SLK-123-short-description`
 - PR titles include the ticket key
 - Every PR runs code style (Pint), static analysis (Larastan), tests against a MongoDB replica set, and a Docker build
-- Merge to `dev` deploys to staging; merge to `main` deploys to production after manual approval
+- Merge to `develop` deploys to staging; merge to `main` deploys to production after manual approval
 - Definition of Done: acceptance criteria met, tests passing, reviewed, deployed to staging
 
 ## Configuration and secrets
@@ -148,7 +148,7 @@ Bookings are stored as `[start, end)` UTC intervals. Creating a booking runs in 
 - Edit secrets only in Infisical; the sync is one-way, so changes made directly in Render are not reflected back.
 - After a secret changes in Infisical, recreate the local containers with `infisical run --env=dev -- docker compose up -d --force-recreate` (once the Compose file exists). A running container does not get the new secret.
 - Never commit real secrets. `.env.example` lists the variable names only.
-- A pre-commit hook blocks commits with secrets. It uses Gitleaks `v8.30.1`. Run `pre-commit install` once after you clone the repo. CI runs the same scan on each pull request and on pushes to `dev` and `main`. See `.github/workflows/secrets.yml`.
+- A pre-commit hook blocks commits with secrets. It uses Gitleaks `v8.30.1`. Run `pre-commit install` once after you clone the repo. CI runs the same scan on each pull request and on pushes to `develop` and `main`. See `.github/workflows/secrets.yml`.
 - `.infisical.json` (created by `infisical init`) is per-developer local config and is **not committed**. After `infisical login`, run `infisical init` once to select the SlotLock project locally; see `SETUP.md` / `ONBOARDING.md` for the full flow.
 
 ### If a secret is committed by mistake
@@ -164,7 +164,7 @@ Do these steps in this order:
 
 ## Contributing
 
-1. Pick a ticket and create a branch from `dev`
+1. Pick a ticket and create a branch from `develop`
 2. Write tests alongside the change
 3. Open a PR with the ticket key in the title
 4. Get one review and a green pipeline before merging

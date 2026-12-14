@@ -17,7 +17,7 @@
 
 SlotLock is **Pre-MVP**. Planning is complete, but the Docker setup, Laravel app, and tests described in the README are Sprint 0 deliverables. Throughout this guide:
 
-- **[EXISTS]** means it is in the repo or documented today (README, `.env.example`). `docs/project-plan.md` and `docs/adr/` are planned Sprint 0 files; they do not exist yet.
+- **[EXISTS]** means it is in the repo or documented today (README, `.env.example`, `docs/project-plan.md`, `docs/adr/`).
 - **[SPRINT 0]** means you will build, configure, and document it. Commands marked this way are the *proposed* shape, not verified against the repo. Replace them with the real ones as you build, and update the README as part of that work (the README explicitly requires this).
 
 > **Core rule of the project:** a space can never be double-booked. Bookings are `[start, end)` UTC intervals, and creation runs in a database transaction that serializes concurrent requests per space. Every design choice below protects that guarantee.
@@ -26,8 +26,7 @@ SlotLock is **Pre-MVP**. Planning is complete, but the Docker setup, Laravel app
 
 | Item | State | Notes |
 | --- | --- | --- |
-| README | Exists | — |
-| Project plan, ADRs | Sprint 0 | `docs/project-plan.md` and `docs/adr/` do not exist yet; ADR-008 stays a draft until the spike finishes |
+| README, project plan, ADRs | Exists | ADR-008 stays a draft until the spike finishes |
 | `.env.example` | Referenced by the README | Confirm it is in the repo |
 | Docker Compose stack (`app`, `mongo`, `redis`, `mailpit`) | Sprint 0 | README says setup commands are filled in once it exists |
 | Laravel app and `APP_KEY` | Sprint 0 | One key per environment |
@@ -77,15 +76,15 @@ The Infisical CLI is optional only if you use the `.env.example` fallback in 1.3
 ```bash
 git clone <repo-url>
 cd slotlock
-git checkout dev
+git checkout develop
 pre-commit install   # once per clone: blocks commits that contain secrets (Gitleaks v8.30.1)
 ```
 
 Read these before writing code:
 
 1. `README.md`
-2. `docs/project-plan.md` (scope, architecture, backlog, risks) — Sprint 0: to be created, not in the repo yet
-3. `docs/adr/` (especially ADR-008, which is still a draft until the spike finishes) — Sprint 0: to be created, not in the repo yet
+2. `docs/project-plan.md` (scope, architecture, backlog, risks)
+3. `docs/adr/` (especially ADR-008, which is still a draft until the spike finishes)
 
 ### 1.3 Configure environment variables
 
@@ -568,9 +567,9 @@ The pipeline is a Sprint 0 deliverable. This is a starting point, not a finished
 name: ci
 on:
   pull_request:
-    branches: [dev, main]
+    branches: [develop, main]
   push:
-    branches: [dev, main]
+    branches: [develop, main]
 
 jobs:
   checks:
@@ -608,11 +607,11 @@ jobs:
 1. Choose a ticket from the current sprint in Jira (`SLK-XXX`). Assign it to yourself and move it to *In Progress*.
 2. Read the acceptance criteria. If anything is unclear, ask before coding.
 
-### 5.2 Branch from `dev`
+### 5.2 Branch from `develop`
 
 ```bash
-git checkout dev
-git pull origin dev
+git checkout develop
+git pull origin develop
 git checkout -b SLK-123-short-description
 ```
 
@@ -652,7 +651,7 @@ git push -u origin SLK-123-short-description
 
 The README only requires the ticket key in the branch name and the PR title. The `SLK-123: ...` commit message format is a suggested convention, not a stated rule.
 
-Open the PR **into `dev`**, with the ticket key in the title, for example `SLK-123: Add availability calendar query`. Include what changed, how you tested it, and any config or secret changes (and confirm Infisical was updated).
+Open the PR **into `develop`**, with the ticket key in the title, for example `SLK-123: Add availability calendar query`. Include what changed, how you tested it, and any config or secret changes (and confirm Infisical was updated).
 
 ### 5.6 Pass CI and review
 
@@ -671,14 +670,14 @@ You need one review and a green pipeline before merging.
 
 | Branch | Deploys to | Gate |
 | --- | --- | --- |
-| `dev` | Staging (Render) | Merge after green CI and review |
+| `develop` | Staging (Render) | Merge after green CI and review |
 | `main` | Production (Render) | **Manual approval** after merge |
 
 Typical flow:
 
-1. Your PR merges to `dev`, which auto-deploys to staging.
+1. Your PR merges to `develop`, which auto-deploys to staging.
 2. Verify your change on staging using the staging environment's secrets.
-3. Promote `dev` to `main` via a PR. Production deploys after manual approval.
+3. Promote `develop` to `main` via a PR. Production deploys after manual approval.
 
 > **Definition of Done:** acceptance criteria met, tests passing, reviewed, and **deployed to staging**. A merged PR that has not been verified on staging is not done.
 
@@ -696,7 +695,7 @@ Reusable agent skills live in `.agents/skills/<name>/SKILL.md`. When a request m
 
 | Skill | Path | What it does | Trigger |
 | --- | --- | --- | --- |
-| `create-pr` | `.agents/skills/create-pr/SKILL.md` | Creates a GitHub pull request for the current branch with the `gh` CLI: runs Pint/Larastan/tests/Docker build (normal path), pushes, opens the PR into `dev` (title has the Jira ticket key when the branch has one; docs/ignore-only changes go direct), and reports CI status. Never merges, never pushes to `main` directly. | "create a PR", "open a PR", "raise a PR" |
+| `create-pr` | `.agents/skills/create-pr/SKILL.md` | Creates a GitHub pull request for the current branch with the `gh` CLI: runs Pint/Larastan/tests/Docker build (normal path), pushes, opens the PR into `develop` (title has the Jira ticket key when the branch has one; docs/ignore-only changes go direct), and reports CI status. Never merges, never pushes to `main` directly. | "create a PR", "open a PR", "raise a PR" |
 
 **Prerequisite:** `gh auth login` once (needs `repo` scope), with `git` installed. See `SETUP.md` for tooling versions.
 
