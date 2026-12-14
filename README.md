@@ -45,16 +45,72 @@ Out of scope for the MVP: online payments, customer accounts, recurring bookings
 
 ### Run locally
 
+> **Note:** Sprint 0 has not added the Compose file yet. The commands below are the target commands. Use them once the Compose file exists. Do not treat them as tested until Sprint 0 adds the file.
+
+**Option A: Infisical (preferred)**
+
 ```bash
 git clone <repo-url>
 cd slotlock
-cp .env.example .env          # or use: infisical run -- <command>
+infisical login
+infisical init                      # run once; select the SlotLock project
+infisical secrets --env=dev         # check: you can read the dev secrets
+infisical run --env=dev -- docker compose up -d
+```
+
+**Option B: local `.env` file**
+
+```bash
+git clone <repo-url>
+cd slotlock
+cp .env.example .env                # fill in local-safe values; do not commit .env
 docker compose up -d
 ```
 
 The local compose setup runs the app, MongoDB as a **single-node replica set** (required for transactions), Redis, and Mailpit.
 
-> The exact setup commands (migrations/index creation, seeding, app key, dev URLs) will be filled in during Sprint 0 once the Docker setup exists. Keep this section updated as part of that work.
+Infisical sets secrets for the command on your machine. It does not set secrets inside a running container. A container gets a secret only if the Compose file passes it on. A container reads its secrets at start. See "After a secret changes" below.
+
+### Day-to-day commands
+
+Use these commands once the Compose file exists:
+
+```bash
+# Start and stop the stack
+docker compose up -d
+docker compose ps
+docker compose logs -f              # Ctrl+C to leave the log view
+docker compose down                 # stop; keep local data
+docker compose down -v              # stop and delete local data
+
+# With Infisical secrets
+infisical run --env=dev -- docker compose up -d
+
+# App (the app container must be running)
+docker compose exec app php artisan migrate
+docker compose exec app php artisan db:seed
+docker compose exec app php artisan test
+
+# Quality checks (the app container must be running)
+docker compose exec app ./vendor/bin/pint --test
+docker compose exec app ./vendor/bin/phpstan analyse --memory-limit=1G
+```
+
+> The exact commands will change in Sprint 0 when the Docker setup is built. Update this section in the same work. Add the real app URL, the Mailpit URL, and the MongoDB and Redis ports then. See `ONBOARDING.md` Phase 2 for the full Sprint 0 setup steps.
+
+### After a secret changes
+
+A running container does not get a new secret. Recreate the containers after you change a secret in Infisical. Use `--force-recreate` for this. This works only once the Compose file exists:
+
+```bash
+infisical run --env=dev -- docker compose up -d --force-recreate
+```
+
+If you use a local `.env` file, change the value in `.env` first. Then recreate the containers:
+
+```bash
+docker compose up -d --force-recreate
+```
 
 ### Run tests
 
@@ -85,6 +141,7 @@ Bookings are stored as `[start, end)` UTC intervals. Creating a booking runs in 
 
 - Secrets are managed in Infisical (`dev`, `staging`, `prod`) and synced to Render.
 - Edit secrets only in Infisical; the sync is one-way, so changes made directly in Render are not reflected back.
+- After a secret changes in Infisical, recreate the local containers with `infisical run --env=dev -- docker compose up -d --force-recreate` (once the Compose file exists). A running container does not get the new secret.
 - Never commit real secrets. `.env.example` lists the variable names only.
 - `.infisical.json` (created by `infisical init`) is per-developer local config and is **not committed**. After `infisical login`, run `infisical init` once to select the SlotLock project locally; see `SETUP.md` / `ONBOARDING.md` for the full flow.
 
