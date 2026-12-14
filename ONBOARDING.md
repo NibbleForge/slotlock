@@ -76,7 +76,7 @@ The Infisical CLI is optional only if you use the `.env.example` fallback in 1.3
 ```bash
 git clone <repo-url>
 cd slotlock
-git checkout develop
+git checkout dev
 pre-commit install   # once per clone: blocks commits that contain secrets (Gitleaks v8.30.1)
 ```
 
@@ -567,9 +567,9 @@ The pipeline is a Sprint 0 deliverable. This is a starting point, not a finished
 name: ci
 on:
   pull_request:
-    branches: [develop, main]
+    branches: [dev, main]
   push:
-    branches: [develop, main]
+    branches: [dev, main]
 
 jobs:
   checks:
@@ -607,11 +607,11 @@ jobs:
 1. Choose a ticket from the current sprint in Jira (`SLK-XXX`). Assign it to yourself and move it to *In Progress*.
 2. Read the acceptance criteria. If anything is unclear, ask before coding.
 
-### 5.2 Branch from `develop`
+### 5.2 Branch from `dev`
 
 ```bash
-git checkout develop
-git pull origin develop
+git checkout dev
+git pull origin dev
 git checkout -b SLK-123-short-description
 ```
 
@@ -651,7 +651,7 @@ git push -u origin SLK-123-short-description
 
 The README only requires the ticket key in the branch name and the PR title. The `SLK-123: ...` commit message format is a suggested convention, not a stated rule.
 
-Open the PR **into `develop`**, with the ticket key in the title, for example `SLK-123: Add availability calendar query`. Include what changed, how you tested it, and any config or secret changes (and confirm Infisical was updated).
+Open the PR **into `dev`**, with the ticket key in the title, for example `SLK-123: Add availability calendar query`. Include what changed, how you tested it, and any config or secret changes (and confirm Infisical was updated).
 
 ### 5.6 Pass CI and review
 
@@ -670,14 +670,14 @@ You need one review and a green pipeline before merging.
 
 | Branch | Deploys to | Gate |
 | --- | --- | --- |
-| `develop` | Staging (Render) | Merge after green CI and review |
+| `dev` | Staging (Render) | Merge after green CI and review |
 | `main` | Production (Render) | **Manual approval** after merge |
 
 Typical flow:
 
-1. Your PR merges to `develop`, which auto-deploys to staging.
+1. Your PR merges to `dev`, which auto-deploys to staging.
 2. Verify your change on staging using the staging environment's secrets.
-3. Promote `develop` to `main` via a PR. Production deploys after manual approval.
+3. Promote `dev` to `main` via a PR. Production deploys after manual approval.
 
 > **Definition of Done:** acceptance criteria met, tests passing, reviewed, and **deployed to staging**. A merged PR that has not been verified on staging is not done.
 
@@ -695,7 +695,7 @@ Reusable agent skills live in `.agents/skills/<name>/SKILL.md`. When a request m
 
 | Skill | Path | What it does | Trigger |
 | --- | --- | --- | --- |
-| `create-pr` | `.agents/skills/create-pr/SKILL.md` | Creates a GitHub pull request for the current branch with the `gh` CLI: runs Pint/Larastan/tests/Docker build (normal path), pushes, opens the PR into `develop` (title has the Jira ticket key when the branch has one; docs/ignore-only changes go direct), and reports CI status. Never merges, never pushes to `main` directly. | "create a PR", "open a PR", "raise a PR" |
+| `create-pr` | `.agents/skills/create-pr/SKILL.md` | Creates a GitHub pull request for the current branch with the `gh` CLI: runs Pint/Larastan/tests/Docker build (normal path), pushes, opens the PR into `dev` (title has the Jira ticket key when the branch has one; docs/ignore-only changes go direct), and reports CI status. Never merges, never pushes to `main` directly. | "create a PR", "open a PR", "raise a PR" |
 
 **Prerequisite:** `gh auth login` once (needs `repo` scope), with `git` installed. See `SETUP.md` for tooling versions.
 
