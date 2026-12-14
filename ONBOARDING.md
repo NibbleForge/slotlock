@@ -108,11 +108,13 @@ infisical run --env=dev -- docker compose up -d --force-recreate
 **Option B: `.env.example` fallback.**
 
 ```bash
-cp .env.example .env
+[ -f .env ] && echo ".env exists, not overwriting" || cp .env.example .env
 chmod 600 .env        # Linux/macOS: only you can read it (Windows: restrict to your user)
 ```
 
-`.env.example` lists variable names only. Fill in local-safe values yourself (local Mongo and Redis hostnames, a dummy mail host pointing at Mailpit, and so on). Confirm `.env` is git-ignored:
+Use the guard above. Do not use a plain `cp .env.example .env` command. A plain `cp` command overwrites your local changes without warning. It can also delete keys you generated in later steps. You can also use `cp -n .env.example .env`. The `-n` option means do not overwrite an existing file. The guard works the same in POSIX shells (the standard shell type on Linux, including Fedora, and on macOS). See `docs/local-setup.md`.
+
+`.env.example` lists variable names only. Fill in local-safe values yourself. Inside Docker, use the Compose service names as hosts: `MONGODB_URI=mongodb://mongo:27017/slotlock?replicaSet=rs0`, `REDIS_HOST=redis` with `REDIS_PORT=6379`, `CACHE_STORE=redis`, `QUEUE_CONNECTION=redis`, and `MAIL_HOST=mailpit` with `MAIL_MAILER=smtp` and `MAIL_PORT=1025`. These names resolve only inside the Compose network. If you run PHP or Artisan directly on your host machine, use `127.0.0.1` instead of the service names. Never paste a production or staging URI, an Infisical token, or a real API key into `.env.example` or documentation. See the full snippet and host note in `docs/local-setup.md`. Confirm `.env` is git-ignored:
 
 ```bash
 git check-ignore -v .env

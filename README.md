@@ -47,6 +47,8 @@ Out of scope for the MVP: online payments, customer accounts, recurring bookings
 
 > **Note:** Sprint 0 has not added the Compose file yet. The commands below are the target commands. Use them once the Compose file exists. Do not treat them as tested until Sprint 0 adds the file.
 
+Infisical is the main way to inject secrets. The local `.env` file is only a fallback for offline or unauthenticated Docker-based development. For the full fallback steps and rules, see [Local setup without Infisical](docs/local-setup.md).
+
 **Option A: Infisical (preferred)**
 
 ```bash
@@ -63,10 +65,12 @@ infisical run --env=dev -- docker compose up -d
 ```bash
 git clone <repo-url>
 cd slotlock
-cp .env.example .env                # fill in local-safe values; do not commit .env
+[ -f .env ] && echo ".env exists, not overwriting" || cp .env.example .env   # safe copy; do not overwrite an existing .env
 chmod 600 .env                      # Linux/macOS: only you can read it (Windows: restrict to your user)
 docker compose up -d
 ```
+
+Fill in local-safe values in `.env`. Inside Docker, use the Compose service names as hosts: `MONGODB_URI=mongodb://mongo:27017/slotlock?replicaSet=rs0`, `REDIS_HOST=redis` with `REDIS_PORT=6379`, `CACHE_STORE=redis`, `QUEUE_CONNECTION=redis`, and `MAIL_HOST=mailpit` with `MAIL_MAILER=smtp` and `MAIL_PORT=1025`. These names resolve only inside the Compose network. If you run PHP or Artisan directly on your host machine, use `127.0.0.1` instead of the service names. Never paste a production or staging URI, an Infisical token, or a real API key into `.env.example` or documentation. Do not commit `.env`. Do not use a plain `cp .env.example .env` command. A plain `cp` command overwrites your local changes without warning. It can also delete keys you generated in later steps. You can also use `cp -n .env.example .env`. The `-n` option means do not overwrite an existing file. The guard works the same in POSIX shells (the standard shell type on Linux, including Fedora, and on macOS). See [Local setup without Infisical](docs/local-setup.md).
 
 The local compose setup runs the app, MongoDB as a **single-node replica set** (required for transactions), Redis, and Mailpit.
 
