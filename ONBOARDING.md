@@ -77,6 +77,7 @@ The Infisical CLI is optional only if you use the `.env.example` fallback in 1.3
 git clone <repo-url>
 cd slotlock
 git checkout develop
+pre-commit install   # once per clone: blocks commits that contain secrets (Gitleaks v8.30.1)
 ```
 
 Read these before writing code:
@@ -108,6 +109,7 @@ infisical run --env=dev -- docker compose up -d --force-recreate
 
 ```bash
 cp .env.example .env
+chmod 600 .env        # Linux/macOS: only you can read it (Windows: restrict to your user)
 ```
 
 `.env.example` lists variable names only. Fill in local-safe values yourself (local Mongo and Redis hostnames, a dummy mail host pointing at Mailpit, and so on). Confirm `.env` is git-ignored:
@@ -694,6 +696,11 @@ Reusable agent skills live in `.agents/skills/<name>/SKILL.md`. When a request m
 | `create-pr` | `.agents/skills/create-pr/SKILL.md` | Creates a GitHub pull request for the current branch with the `gh` CLI: runs Pint/Larastan/tests/Docker build (normal path), pushes, opens the PR into `develop` (title has the Jira ticket key when the branch has one; docs/ignore-only changes go direct), and reports CI status. Never merges, never pushes to `main` directly. | "create a PR", "open a PR", "raise a PR" |
 
 **Prerequisite:** `gh auth login` once (needs `repo` scope), with `git` installed. See `SETUP.md` for tooling versions.
+
+Notes:
+
+- `.agents/skills/` is the source. `.claude/skills/` is a copy for Claude Code. Change the source, then copy the change to `.claude/skills/` in the same PR.
+- `create-pr` is a custom local skill. It is not in `skills-lock.json` on purpose. That file lists installed skills from other projects only (now: `ponytail`).
 
 ## Troubleshooting
 
