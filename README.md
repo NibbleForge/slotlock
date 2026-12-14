@@ -143,7 +143,19 @@ Bookings are stored as `[start, end)` UTC intervals. Creating a booking runs in 
 - Edit secrets only in Infisical; the sync is one-way, so changes made directly in Render are not reflected back.
 - After a secret changes in Infisical, recreate the local containers with `infisical run --env=dev -- docker compose up -d --force-recreate` (once the Compose file exists). A running container does not get the new secret.
 - Never commit real secrets. `.env.example` lists the variable names only.
+- A pre-commit hook blocks commits with secrets. It uses Gitleaks `v8.30.1`. Run `pre-commit install` once after you clone the repo. CI runs the same scan on each pull request and on pushes to `develop` and `main`. See `.github/workflows/secrets.yml`.
 - `.infisical.json` (created by `infisical init`) is per-developer local config and is **not committed**. After `infisical login`, run `infisical init` once to select the SlotLock project locally; see `SETUP.md` / `ONBOARDING.md` for the full flow.
+
+### If a secret is committed by mistake
+
+Do these steps in this order:
+
+1. Revoke the secret at its provider. Do this first. Revoke means the provider rejects the old secret.
+2. Issue a new secret at the provider.
+3. Update the new secret in Infisical in the correct environment (`dev`, `staging`, or `prod`).
+4. Recreate the containers so they read the new secret at start. Use `infisical run --env=dev -- docker compose up -d --force-recreate` locally (once the Compose file exists). For staging and prod, let the Render sync deploy the new secret. Do not edit secrets in Render.
+5. Review the access logs at the provider and in the app. Look for use of the old secret.
+6. Remove the secret from git history if it is still in the repo. Revoke first, because deletion alone does not make the secret safe. People can still copy the old secret from old commits or clones.
 
 ## Contributing
 
