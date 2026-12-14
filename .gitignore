@@ -5,3 +5,6 @@
 
 # Per-developer Infisical workspace binding (created by `infisical init`) — not committed.
 .infisical.json
+
+# Per-developer Freebuff project binding — not committed.
+.freebuff/

@@ -396,6 +396,7 @@ invite (ask the team lead). Then, from a clone of this repo:
 infisical login                 # opens a browser; sign in with your invited account
 infisical init                  # select the SlotLock project (writes .infisical.json)
 infisical secrets --env=dev     # sanity check: you can read the dev secrets
+pre-commit install              # once per clone: blocks commits that contain secrets (Gitleaks v8.30.1)
 ```
 
 `infisical run --env=dev -- docker compose up -d` then injects secrets when starting the

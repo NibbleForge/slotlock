@@ -64,6 +64,7 @@ infisical run --env=dev -- docker compose up -d
 git clone <repo-url>
 cd slotlock
 cp .env.example .env                # fill in local-safe values; do not commit .env
+chmod 600 .env                      # Linux/macOS: only you can read it (Windows: restrict to your user)
 docker compose up -d
 ```
 
