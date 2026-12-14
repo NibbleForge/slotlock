@@ -127,8 +127,8 @@ The suite includes **concurrency tests** that fire parallel booking requests at 
 
 ## Project documentation
 
-- Project plan (`docs/project-plan.md`, to be created in Sprint 0): scope, architecture, backlog, delivery plan, risks
-- Architecture Decision Records (`docs/adr/`, to be created in Sprint 0): why key decisions were made
+- [Project plan](docs/project-plan.md): scope, architecture, backlog, delivery plan, risks
+- [Architecture Decision Records](docs/adr/): why key decisions were made
 
 ## How double-booking is prevented
 
