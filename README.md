@@ -139,8 +139,8 @@ The suite includes **concurrency tests** that fire parallel booking requests at 
 
 ## Project documentation
 
-- [Project plan](docs/project-plan.md): scope, architecture, backlog, delivery plan, risks
-- [Architecture Decision Records](docs/adr/): why key decisions were made
+- Project plan: scope, architecture, backlog, delivery plan, risks (planned; not in this repo yet)
+- Architecture Decision Records: why key decisions were made (planned; not in this repo yet)
 
 ## How double-booking is prevented
 
@@ -184,4 +184,4 @@ Do these steps in this order:
 
 ## License
 
-To be decided. Until a license is added, all rights are reserved.
+MIT. See [LICENSE](LICENSE).

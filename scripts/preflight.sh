@@ -7,7 +7,7 @@ warn() { echo "warn: $1"; }
 bad()  { echo "fail: $1"; fail=1; }
 
 command -v git >/dev/null 2>&1 && ok "git $(git --version | awk '{print $NF}')" || bad "git not found (see SETUP.md)"
-command -v docker >/dev/null 2>&1 && ok "docker $(docker --version | awk '{print $NF}' | tr -d ,)" || bad "docker not found (see SETUP.md)"
+command -v docker >/dev/null 2>&1 && ok "docker $(docker --version | awk '{print $3}' | tr -d ,)" || bad "docker not found (see SETUP.md)"
 docker compose version >/dev/null 2>&1 && ok "docker compose plugin" || bad "docker compose plugin missing (see SETUP.md)"
 command -v infisical >/dev/null 2>&1 && ok "infisical CLI (Option A only)" || warn "infisical CLI not found; use Option B (.env fallback) or see SETUP.md"
 command -v pre-commit >/dev/null 2>&1 && ok "pre-commit" || warn "pre-commit not found; run 'pre-commit install' once after clone (see README)"
@@ -32,9 +32,12 @@ else
   warn "no .env file; Option A (Infisical) needs none, Option B copies .env.example"
 fi
 
-if ls compose.yaml compose.yml docker-compose.yaml docker-compose.yml >/dev/null 2>&1; then
-  # shellcheck disable=SC2012
-  ok "Compose file present: $(ls compose.yaml compose.yml docker-compose.yaml docker-compose.yml 2>/dev/null | head -1)"
+compose_file=""
+for f in compose.yaml compose.yml docker-compose.yaml docker-compose.yml; do
+  [ -f "$f" ] && compose_file="$f" && break
+done
+if [ -n "$compose_file" ]; then
+  ok "Compose file present: $compose_file"
 else
   warn "no Compose file yet (Sprint 0 / Phase 2); 'docker compose up' is deferred, not a preflight failure"
 fi
