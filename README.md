@@ -93,6 +93,9 @@ Infisical sets secrets for the command on your machine. It does not set secrets 
 Use these commands once the Compose file exists:
 
 ```bash
+# Check tools, Compose v2, Docker daemon and ports (run before starting the stack)
+./scripts/preflight.sh
+
 # Start and stop the stack
 docker compose up -d
 docker compose ps
