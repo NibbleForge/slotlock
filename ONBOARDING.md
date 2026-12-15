@@ -17,7 +17,7 @@
 
 SlotLock is **Pre-MVP**. Planning is complete, but the Docker setup, Laravel app, and tests described in the README are Sprint 0 deliverables. Throughout this guide:
 
-- **[EXISTS]** means it is in the repo or documented today (README, `.env.example`, `docs/project-plan.md`, `docs/adr/`).
+- **[EXISTS]** means it is in the repo or documented today (README, `.env.example`). Project plan and ADR docs are planned but not in this repo yet.
 - **[SPRINT 0]** means you will build, configure, and document it. Commands marked this way are the *proposed* shape, not verified against the repo. Replace them with the real ones as you build, and update the README as part of that work (the README explicitly requires this).
 
 > **Core rule of the project:** a space can never be double-booked. Bookings are `[start, end)` UTC intervals, and creation runs in a database transaction that serializes concurrent requests per space. Every design choice below protects that guarantee.
@@ -83,8 +83,8 @@ pre-commit install   # once per clone: blocks commits that contain secrets (Gitl
 Read these before writing code:
 
 1. `README.md`
-2. `docs/project-plan.md` (scope, architecture, backlog, risks)
-3. `docs/adr/` (especially ADR-008, which is still a draft until the spike finishes)
+2. Project plan (scope, architecture, backlog, risks) — planned, not in this repo yet
+3. ADRs (especially ADR-008, still a draft until the spike finishes) — planned, not in this repo yet
 
 ### 1.3 Configure environment variables
 
@@ -401,7 +401,7 @@ done
 
 ### 4.1 Decisions to settle before coding
 
-These product and design choices change the lock design and the data model. Check `docs/project-plan.md` first. Anything still undecided gets settled with the team and recorded in ADR-008.
+These product and design choices change the lock design and the data model. Check the project plan first (planned, not in this repo yet). Anything still undecided gets settled with the team and recorded in ADR-008.
 
 1. **Do pending bookings hold the slot?** If yes, unapproved requests block other customers. If no, two pending requests can overlap and approval must re-check.
 2. **What interval does a daily booking occupy?** For example the space's opening hours on that local date, or local midnight to midnight, converted to UTC.
@@ -530,7 +530,7 @@ Whichever you choose, the database transaction must be the final authority.
 
 **Exit criteria and ADR-008**
 
-- [ ] Finalize `docs/adr/ADR-008` with: context, options considered, the chosen approach, the evidence (test counts, latency, failure modes), consequences, and known limits.
+- [ ] Finalize ADR-008 with: context, options considered, the chosen approach, the evidence (test counts, latency, failure modes), consequences, and known limits. (ADR folder is planned, not in this repo yet.)
 - [ ] Update the README section "How double-booking is prevented" so it no longer says the design is pending.
 - [ ] Ensure the concurrency suite runs in CI against a MongoDB replica set.
 - [ ] Get the ADR reviewed before building MVP booking features on top of it.
