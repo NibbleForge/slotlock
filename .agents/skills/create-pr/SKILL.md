@@ -132,7 +132,7 @@ Eligibility:
 If eligible and no flagged file is unconfirmed, create the PR directly:
 
 - Skip the reviewer question, the ticket-key question, both confirmations in Steps 1 and 3, the missing-file stop, and all Step 2 code checks.
-- Title and commit subject: use `<ticket-key>: <short>` only if the branch or user request has a real ticket key. If there is no key, use a short subject with no prefix. Never invent a key. Omit the Jira line in the body if there is no key.
+- Title and commit subject: use `<ticket-key>: <short>` only if the branch or user request has a real ticket key. If there is no key, use a short subject with no prefix. Never invent a key. Write the Jira section with `None` if there is no key.
 - Stage only the matching files by name (Step 4, including both secret scans: staged diff and committed range ahead of the base), commit if there are matching uncommitted files, push (Step 5), and create the PR with the confirmed base.
 - In the body, write in Test plan: `- [ ] Docs/ignore-only change. No code checks run.` plus the `git diff --stat "origin/$CONFIRMED_BASE..HEAD"` result. For a flagged file, add its confirmation/build result.
 - Then do Step 5a (Jira branch link, if the branch name has a ticket key — `<PROJECT>-<number>`, e.g. `SLK-123`), then Step 6 (CI poll and mergeable check). Direct does not mean merge; one review still applies.
