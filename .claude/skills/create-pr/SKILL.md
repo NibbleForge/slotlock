@@ -6,7 +6,7 @@ compatibility: Requires git and authenticated GitHub CLI (gh auth login, repo sc
 
 # Create a pull request
 
-Version: 1.18, updated 2026-12-18. If this file has no version line, you read a stale copy: stop and report it.
+Version: 1.19, updated 2026-12-18. If this file has no version line, you read a stale copy: stop and report it.
 
 ## Guardrails
 
@@ -16,7 +16,7 @@ Version: 1.18, updated 2026-12-18. If this file has no version line, you read a 
 - Stage named files only. Never stage `.env`, `.env.*` (except `.env.example`), or `.infisical.json`.
 - If a check fails, stop and report the command and error. Do not fix it silently.
 - Stop on the first failing command. In bash, run blocks with `set -e` unless a line says otherwise. In PowerShell, check `$LASTEXITCODE` after each native command. The only commands allowed to fail are the `gh pr view` probes (fast path and Step 1), judged by their message, not their exit code; and the Step 5a Jira branch link, which is reported and skipped (see Step 5a) because the PR already exists by then.
-- Always generate a PR body file before creating the PR. Use the PR body template below. Fill Summary from the change and commits, add Jira line only if a real ticket key (`<PROJECT>-<number>`, e.g. `SLK-123`) exists (omit otherwise), write Test plan with exact commands/results or the fast-path note, complete the Config/secrets checklist, and write a one-line Risk.
+- Always generate a PR body file before creating the PR. Use the PR body template below. Fill Summary (Why/What/Impact) from the change and commits, write the Jira section with a clickable link when a real ticket key (`<PROJECT>-<number>`, e.g. `SLK-123`) exists (otherwise `None`), write Test plan with exact commands/results or the fast-path note, complete the Config/secrets & infra checklist, and write Risk with a Low/Medium/High level.
 - Link Jira only from a real ticket key (`<PROJECT>-<number>`, e.g. `SLK-123`) found in the branch name (Step 5a). Never invent a key or a Jira site. Step 5a now does two actions on that ticket: link the branch URL, and send the PR link to the ticket (as a remote link or as a comment).
 - This skill never runs `gh pr merge`, never approves a PR, and never changes repository settings.
 - Base branch rules: default base is `dev`. Only use another base if the user confirms it in Step 1. If the user asks to target `main`, require explicit confirmation and warn that merging to `main` is usually done after staging verification (README/ONBOARDING). This skill still only opens the PR; it does not merge.
@@ -132,9 +132,9 @@ Eligibility:
 If eligible and no flagged file is unconfirmed, create the PR directly:
 
 - Skip the reviewer question, the ticket-key question, both confirmations in Steps 1 and 3, the missing-file stop, and all Step 2 code checks.
-- Title and commit subject: use `<ticket-key>: <short>` only if the branch or user request has a real ticket key. If there is no key, use a short subject with no prefix. Never invent a key. Omit the Jira line in the body if there is no key.
+- Title and commit subject: use `<ticket-key>: <short>` only if the branch or user request has a real ticket key. If there is no key, use a short subject with no prefix. Never invent a key. Write the Jira section with `None` if there is no key.
 - Stage only the matching files by name (Step 4, including both secret scans: staged diff and committed range ahead of the base), commit if there are matching uncommitted files, push (Step 5), and create the PR with the confirmed base.
-- In the body, write in Test plan: “Docs/ignore-only change. No code checks run.” plus the `git diff --stat "origin/$CONFIRMED_BASE..HEAD"` result. For a flagged file, add its confirmation/build result.
+- In the body, write in Test plan: `- [ ] Docs/ignore-only change. No code checks run.` plus the `git diff --stat "origin/$CONFIRMED_BASE..HEAD"` result. For a flagged file, add its confirmation/build result.
 - Then do Step 5a (Jira branch link, if the branch name has a ticket key — `<PROJECT>-<number>`, e.g. `SLK-123`), then Step 6 (CI poll and mergeable check). Direct does not mean merge; one review still applies.
 
 If any committed file does not match, do not use this path. Use Steps 1–6 for the whole change. Never stage non-matching files on the fast path.
@@ -482,29 +482,57 @@ gh pr view --json mergeable,mergeStateStatus,url
 
 ## PR body template
 
-Delete the Jira line if there is no ticket key. Do not copy this note into the body. When there is a real ticket key, build the Jira ticket URL from a Jira base URL and the ticket key, and write the line as `**Jira:** <ticket-key> — <Jira ticket URL>`. Use one of these sources for the base URL, in order: first a Jira tool that can return the Jira site URL for the ticket; second the `JIRA_BASE_URL` value without any path; third stop and ask the user for the Jira base URL. If no base URL is available, keep the line as `**Jira:** <ticket-key>` and note in the body that the ticket link is missing. Prefer `JIRA_BASE_URL` from `.env` (required for a clickable link); if it is unset, ask the user to set it rather than emitting a key-only line.
+If there is a real ticket key, write the Jira section with a clickable link. If there is no ticket key, write `## Jira` with `None`. Do not copy this note into the body. When there is a real ticket key, build the Jira ticket URL from a Jira base URL and the ticket key, and write the section as `## Jira` with `[<ticket-key>](<Jira ticket URL>)`. Use one of these sources for the base URL, in order: first a Jira tool that can return the Jira site URL for the ticket; second the `JIRA_BASE_URL` value without any path; third stop and ask the user for the Jira base URL. If no base URL is available, keep the section as `## Jira` with the ticket key only and note in the body that the ticket link is missing. Prefer `JIRA_BASE_URL` from `.env` (required for a clickable link); if it is unset, ask the user to set it rather than emitting a key-only line.
 
 ```markdown
-**Summary** — what changed and why
+## Summary
+**Why:** [Problem, bug, or business requirement that prompted this PR]
+**What:** [High-level technical approach and core changes made]
+**Impact:** [User-facing or system behavior change once merged]
 
-**Jira:** <ticket-key> — <Jira ticket URL>
+- [Key implementation detail 1]
+- [Key implementation detail 2]
 
-**Files changed** — `git diff --stat "origin/$CONFIRMED_BASE..HEAD"` (normal path) or the staged file list
+## Jira
+[Auto-populated clickable link using JIRA_BASE_URL, e.g., [PROJ-123]($JIRA_BASE_URL/browse/PROJ-123) or "None"]
 
-**Breaking change:** yes / no
+## Files changed
+<details>
+<summary>View diff stat</summary>
 
-**Test plan** — exact commands run and results (booking-related: concurrency repeat count; fast path: “Docs/ignore-only change. No code checks run.”)
+```text
+[Paste stdout of `git diff --stat origin/dev..HEAD` here]
+```
 
-**Config/secrets changes** — tick each box that applies; leave unticked if not done
-- [ ] No new variables, or:
+</details>
+
+## Breaking change
+- [ ] No
+- [ ] Yes — [describe migration steps or impacted consumers]
+
+## Test plan
+- [ ] [Automated test command run, e.g., `npm test` / `pytest`]
+- [ ] [Manual verification step]
+
+## Config, secrets & infra
+- [ ] No new variables or infra changes
 - [ ] Name added to `.env.example`
-- [ ] Value added in Infisical `dev`, `staging`, and `prod`
+- [ ] Value added in Infisical (`dev`, `staging`, and `prod`)
+- [ ] Database migration / feature flag required *(explain below)*
 
-**Risk if this breaks** — one line: what breaks, and how we notice it
+## Risk if this breaks
+**[Low | Medium | High]** — [Blast radius, user impact, and rollback plan]
+
+## Screenshots / Output *(optional)*
+[Delete this section if there are no UI changes or relevant terminal/API logs]
 ```
 
 ## PR body notes (SlotLock-specific)
 
+- **Summary:** fill Why/What/Impact; list key implementation details as bullets.
+- **Jira:** clickable link when a ticket key exists, otherwise `None`.
+- **Files changed:** paste `git diff --stat "origin/$CONFIRMED_BASE..HEAD"` (normal path) or the staged file list inside the details block.
+- **Breaking change:** tick No or Yes; if Yes, describe migration steps or impacted consumers.
 - **Test plan:** list the exact commands run and their results. Examples:
   - `docker compose exec -T app ./vendor/bin/pint --test` (pass)
   - `docker compose exec -T app ./vendor/bin/phpstan analyse --memory-limit=1G` (pass)
@@ -512,8 +540,9 @@ Delete the Jira line if there is no ticket key. Do not copy this note into the b
   - `docker build -t slotlock:local .` (pass)
   - If booking-related: `php artisan test --filter=Concurrency` repeated 20/20 (pass).
   - Fast path/docs-only: “Docs/ignore-only change. No code checks run.” plus `git diff --stat "origin/$CONFIRMED_BASE..HEAD"`.
-- **Config/secrets changes:** if you add or rename any env var, add the name to `.env.example` in the same PR and set values in Infisical `dev`, `staging`, and `prod` (per README). Tick the checkboxes truthfully.
-- **Risk if this breaks:** one line: what breaks and how you notice it (logs, alerts, or user-facing symptom).
+- **Config, secrets & infra:** tick each box that applies; if a DB migration or feature flag is required, explain below.
+- **Risk if this breaks:** pick Low, Medium, or High; state blast radius, user impact, and rollback plan.
+- **Screenshots / Output:** optional; delete the section if there are no UI changes or relevant logs.
 
 ## Notes
 
