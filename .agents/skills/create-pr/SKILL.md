@@ -6,7 +6,7 @@ compatibility: Requires git and authenticated GitHub CLI (gh auth login, repo sc
 
 # Create a pull request
 
-Version: 1.18, updated 2026-12-18. If this file has no version line, you read a stale copy: stop and report it.
+Version: 1.19, updated 2026-12-18. If this file has no version line, you read a stale copy: stop and report it.
 
 ## Guardrails
 
