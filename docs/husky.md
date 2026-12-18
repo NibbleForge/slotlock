@@ -7,8 +7,8 @@ SlotLock uses [Husky](https://typicode.github.io/husky/) (v9) to run git hooks f
 | Hook | File | What it does |
 | --- | --- | --- |
 | `pre-commit` | `.husky/pre-commit` | Runs `pre-commit run gitleaks` (Gitleaks v8.30.1) using `.pre-commit-config.yaml`. Blocks commits that contain secrets. |
-| `commit-msg` | `.husky/commit-msg` | Extracts a Jira ticket (`SLK-NNN`) from the branch name and requires it in the commit message. Exempts `chore: auto-commit (...)` messages. Then runs `commitlint` (conventional commits). |
-| `pre-push` | `.husky/pre-push` | Validates the branch name matches `<name>/<type-or-ticket>/<short-desc>` (for example `kryss/SLK-123/add-login`). Skips protected branches: `main`, `master`, `dev`, `staging`, and detached HEAD. |
+| `commit-msg` | `.husky/commit-msg` | Extracts a Jira ticket (`SLK-NNN`) from the branch name and requires it in the commit message. Exempts `chore: auto-commit (...)` messages. Limits the subject to 74 characters. Then runs `commitlint` (conventional commits). |
+| `pre-push` | `.husky/pre-push` | Validates the branch name matches `<name>/<type-or-ticket>/<short-desc>` and is at most 175 characters (for example `kryss/SLK-123/add-login`). Skips protected branches: `main`, `master`, `dev`, `staging`, and detached HEAD. |
 
 `commitlint` config: `commitlint.config.js` extends `@commitlint/config-conventional`.
 
@@ -40,6 +40,7 @@ Runs on every commit. If Gitleaks finds a secret, the commit is blocked. Fix the
 2. If a ticket like `SLK-123` is present, the commit message must contain it.
 3. `chore: auto-commit (...)` messages are exempt from the ticket check.
 4. `commitlint` then enforces conventional-commit format (`feat:`, `fix:`, `docs:`, etc.).
+5. The commit subject must be at most 74 characters long.
 
 Example accepted message on branch `kryss/SLK-123/add-login`:
 
@@ -49,10 +50,10 @@ feat: add login form (SLK-123)
 
 ### pre-push (branch name)
 
-Runs on `git push`. Protected branches pass. Other branches must match `<name>/<type-or-ticket>/<short-desc>` using lowercase letters, digits, dots, underscores, and hyphens.
+Runs on `git push`. Protected branches pass. Other branches must match `<name>/<type-or-ticket>/<short-desc>` using lowercase letters, digits, dots, underscores, and hyphens, and must be at most 175 characters long.
 
 Accepted: `kryss/SLK-123/add-login`, `kryss/feat/add-login`.
-Rejected: `SLK-123-short-description`, `myBranch`.
+Rejected: `SLK-123-short-description`, `myBranch`, or any name longer than 175 characters.
 
 ## Skip hooks for one commit
 
@@ -86,7 +87,9 @@ Use this only for emergencies. The hooks exist to catch secrets and format error
 | `husky: command not found` | Node/npm missing or `npm install` not run | Install Node 22, run `npm install` |
 | Commit blocked: "commit message must include SLK-..." | Branch has a ticket but message lacks it | Add the ticket key to the message |
 | Commit blocked by commitlint | Message not conventional | Use a type prefix: `feat:`, `fix:`, `docs:`, `chore:`, etc. |
+| Commit blocked: "commit message is too long..." | Commit subject has more than 74 characters | Shorten the subject (max 74 characters) |
 | Push blocked: "branch name must match..." | Branch name format wrong | Rename the branch to `<name>/<type-or-ticket>/<short-desc>` |
+| Push blocked: "branch name is too long..." | Branch name has more than 175 characters | Rename the branch to a shorter name (max 175 characters) |
 | Gitleaks blocks commit | Secret detected in staged files | Remove the secret; revoke at provider if already pushed |
 | Hooks not running after clone | `npm install` not run, or `.husky/_/` missing | Run `npm install` |
 

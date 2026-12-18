@@ -4,6 +4,14 @@ ticket=$(printf '%s' "$branch" | grep -oE 'SLK-[0-9]+' | head -n 1)
 
 msg=$(cat "$1")
 
+# Limit commit subject to 74 characters.
+subject=$(printf '%s' "$msg" | head -n 1)
+if [ "${#subject}" -gt 74 ]; then
+  echo "commit message is too long (max 74 characters)" >&2
+  echo "current message: $subject" >&2
+  exit 1
+fi
+
 # Auto-commit messages are exempt from the ticket check.
 case "$msg" in
   "chore: auto-commit ("*) ;;
