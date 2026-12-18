@@ -617,7 +617,7 @@ jobs:
 ```bash
 git checkout dev
 git pull origin dev
-git checkout -b SLK-123-short-description
+git checkout -b kryss/SLK-123/short-description
 ```
 
 ### 5.3 Develop with tests
@@ -651,7 +651,7 @@ docker build -t slotlock:local .
 ```bash
 git add -A
 git commit -m "SLK-123: short description"
-git push -u origin SLK-123-short-description
+git push -u origin kryss/SLK-123/short-description
 ```
 
 The README only requires the ticket key in the branch name and the PR title. The `SLK-123: ...` commit message format is a suggested convention, not a stated rule.
