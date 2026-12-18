@@ -696,6 +696,7 @@ Reusable agent skills live in `.agents/skills/<name>/SKILL.md`. When a request m
 | Skill | Path | What it does | Trigger |
 | --- | --- | --- | --- |
 | `create-pr` | `.agents/skills/create-pr/SKILL.md` | Creates a GitHub pull request for the current branch with the `gh` CLI: runs Pint/Larastan/tests/Docker build (normal path), pushes, opens the PR into `dev` (title has the Jira ticket key when the branch has one; docs/ignore-only changes go direct), and reports CI status. Never merges, never pushes to `main` directly. | "create a PR", "open a PR", "raise a PR" |
+| `auto-commit` | `.agents/skills/auto-commit/SKILL.md` | Commits the current working-tree changes with a concise message when a task is finished. | "commit", "done", "wrap up", "save progress" |
 
 **Prerequisite:** `gh auth login` once (needs `repo` scope), with `git` installed. See `SETUP.md` for tooling versions.
 
