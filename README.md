@@ -144,6 +144,7 @@ The suite includes **concurrency tests** that fire parallel booking requests at 
 
 - Project plan: scope, architecture, backlog, delivery plan, risks (planned; not in this repo yet)
 - Architecture Decision Records: why key decisions were made (planned; not in this repo yet)
+- Git hooks (Husky): setup, hooks, and troubleshooting — see [docs/husky.md](docs/husky.md)
 
 ## How double-booking is prevented
 
@@ -151,7 +152,7 @@ Bookings are stored as `[start, end)` UTC intervals. Creating a booking runs in 
 
 ## Development workflow
 
-- Tickets live in Jira. Branch names: `SLK-123-short-description`
+- Tickets live in Jira. Branch names: `<name>/<type-or-ticket>/<short-desc>` (examples: `kryss/SLK-123/add-login`, `kryss/feat/add-login`)
 - PR titles include the ticket key
 - Every PR runs code style (Pint), static analysis (Larastan), tests against a MongoDB replica set, and a Docker build
 - Merge to `dev` deploys to staging; merge to `main` deploys to production after manual approval

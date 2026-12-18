@@ -1,0 +1,20 @@
+# Extract a Jira ticket from the current branch name, if present.
+branch=$(git symbolic-ref --short HEAD 2>/dev/null || true)
+ticket=$(printf '%s' "$branch" | grep -oE 'SLK-[0-9]+' | head -n 1)
+
+msg=$(cat "$1")
+
+# Auto-commit messages are exempt from the ticket check.
+case "$msg" in
+  "chore: auto-commit ("*) ;;
+  *)
+    if [ -n "$ticket" ]; then
+      case "$msg" in
+        *"$ticket"*) ;;
+        *) echo "commit message must include $ticket (from branch $branch)" >&2; exit 1 ;;
+      esac
+    fi
+    ;;
+esac
+
+npx --no -- commitlint --edit "$1"

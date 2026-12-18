@@ -78,7 +78,12 @@ git clone <repo-url>
 cd slotlock
 git checkout dev
 pre-commit install   # once per clone: blocks commits that contain secrets (Gitleaks v8.30.1)
+npm install          # installs Husky hooks (pre-commit + commit-msg); run once per clone
+git config commit.template .gitmessage   # optional: load the commit message template
 ```
+
+Rollback: skip hooks for one commit with `git commit --no-verify` or `HUSKY=0 git commit ...`.
+Note: `.pre-commit-config.yaml` stays as the scan source Husky's pre-commit calls; `pre-commit install` is not required once Husky is active.
 
 Read these before writing code:
 
@@ -612,7 +617,7 @@ jobs:
 ```bash
 git checkout dev
 git pull origin dev
-git checkout -b SLK-123-short-description
+git checkout -b kryss/SLK-123/short-description
 ```
 
 ### 5.3 Develop with tests
@@ -646,7 +651,7 @@ docker build -t slotlock:local .
 ```bash
 git add -A
 git commit -m "SLK-123: short description"
-git push -u origin SLK-123-short-description
+git push -u origin kryss/SLK-123/short-description
 ```
 
 The README only requires the ticket key in the branch name and the PR title. The `SLK-123: ...` commit message format is a suggested convention, not a stated rule.
