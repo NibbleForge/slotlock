@@ -1,0 +1,63 @@
+name: PR metadata
+
+on:
+  pull_request:
+    types: [opened, reopened]
+    branches: [dev, staging, main]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  assign-and-label:
+    name: Assign and label PR
+    runs-on: ubuntu-latest
+    steps:
+      - name: Detect PR type and apply metadata
+        env:
+          BASE: ${{ github.event.pull_request.base.ref }}
+          HEAD: ${{ github.event.pull_request.head.ref }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          # Resolve label from branch prefix (feature PRs targeting dev).
+          label_from_prefix() {
+            case "$1" in
+              feat/*|feature/*) echo "Feature" ;;
+              fix/*|bugfix/*) echo "Bug" ;;
+              hotfix/*) echo "Hotfix" ;;
+              docs/*) echo "Documentation" ;;
+              refactor/*) echo "Refactor" ;;
+              chore/*) echo "Chore" ;;
+              test/*|tests/*) echo "Test" ;;
+              perf/*) echo "Performance" ;;
+              security/*) echo "Security" ;;
+              ci/*|workflow/*) echo "CI" ;;
+              *) echo "" ;;
+            esac
+          }
+
+          labels=""
+          if [ "$BASE" = "staging" ] && [ "$HEAD" = "dev" ]; then
+            labels="Promotion,Staging"
+          elif [ "$BASE" = "main" ] && [ "$HEAD" = "staging" ]; then
+            labels="Promotion,Production"
+          elif [ "$BASE" = "dev" ]; then
+            l="$(label_from_prefix "$HEAD")"
+            if [ -n "$l" ]; then labels="$l"; fi
+          else
+            echo "Not a handled PR type; skipping."
+            exit 0
+          fi
+
+          echo "PR type handled: $HEAD -> $BASE"
+          if [ -n "$labels" ]; then
+            gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --add-assignee "$AUTHOR" --add-label "$labels"
+            echo "Assigned to $AUTHOR and labeled $labels."
+          else
+            gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --add-assignee "$AUTHOR"
+            echo "Assigned to $AUTHOR (no label inferred)."
+          fi
