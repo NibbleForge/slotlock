@@ -14,17 +14,12 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Check out PR head
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
-
       - name: Validate PR base/head pairing
         env:
           BASE: ${{ github.event.pull_request.base.ref }}
           HEAD: ${{ github.event.pull_request.head.ref }}
           STACK_BASE: ${{ github.event.pull_request.stack.base.ref }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           echo "base=$BASE head=$HEAD stack_base=${STACK_BASE:-<none>}"
@@ -54,9 +49,9 @@ jobs:
           if [ "$BASE" = "main" ] && [ "$HEAD" = "staging" ]; then is_promotion=true; fi
           if [ "$BASE" = "staging" ] && [ "$HEAD" = "dev" ]; then is_promotion=true; fi
           if [ "$is_promotion" = "true" ]; then
-            git fetch origin "$BASE"
-            if ! git merge-base --is-ancestor "origin/$BASE" HEAD; then
-              fail "Promotion blocked: $HEAD is behind $BASE (target has commits not in source). Update $HEAD from $BASE first."
+            behind=$(gh api "repos/${GITHUB_REPOSITORY}/compare/${BASE}...${HEAD}" --jq '.behind_by')
+            if [ "$behind" -gt 0 ]; then
+              fail "Promotion blocked: $HEAD is behind $BASE ($behind commit(s) in $BASE not in $HEAD). Update $HEAD from $BASE first."
             fi
           fi
 
