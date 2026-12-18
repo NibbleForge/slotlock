@@ -64,7 +64,7 @@ Before Step 5 (push):
 
 ## PR metadata: assignee and labels (optional but recommended)
 
-- **Assignee:** default to the authenticated user. Use `--assignee @me` in `gh pr create`. If the user names another assignee, use that name instead. If `@me` cannot be resolved, skip assignee and report the skip.
+- **Assignee:** default to the authenticated user. Resolve the login first with `gh api user --jq .login` and pass `--assignee <login>` (more reliable than `@me`, which some `gh` versions fail to resolve). If the user names another assignee, use that name instead. If resolution fails, skip assignee and report the skip.
 - **Labels:** optional. Infer from the branch prefix only when it is clear:
   - `feat/` or `feature/` -> `Feature`
   - `fix/` or `bugfix/` -> `Bug`
@@ -72,6 +72,12 @@ Before Step 5 (push):
   - `docs/` -> `Documentation`
   - `refactor/` -> `Refactor`
   - `chore/` -> `Chore`
+- **Labels from commit files:** when the branch prefix is missing or ambiguous, infer labels from the files changed in the PR (use `git diff --name-only "origin/$CONFIRMED_BASE..HEAD"`):
+  - Only documentation files (`*.md`, `docs/`) -> `Documentation`
+  - Only config/infra files (`.github/`, `Dockerfile`, `docker-compose*.yml`, `composer.json`, `*.yml`, `*.yaml`) -> `Chore`
+  - Only test files (`*Test.php`, `*.test.*`, `*_spec.*`) -> `Tests` (create the label if missing, or skip and report)
+  - Source code changes -> keep the branch-prefix label, or `Feature` when no prefix exists
+  - Mixed file types -> use the branch-prefix label; if none, ask the user
   - `test/` or `tests/` -> `Test`
   - `perf/` -> `Performance`
   - `security/` -> `Security`
@@ -318,11 +324,12 @@ Generate the PR body now from the PR body template (fill Summary, Jira only if k
 Title rules (all paths): if there is a real ticket key, use `--title "<ticket-key>: short description"`. If there is no ticket key, use `--title "short description"` with no prefix. Never invent a key. The same rule applies to the commit subject in Step 4.
 
 ```bash
+ASSIGNEE=$(gh api user --jq .login 2>/dev/null || true)
 gh pr create \
   --base "$CONFIRMED_BASE" \
   --title "<ticket-key>: short description" \
   --body-file "$BODY" \
-  --assignee @me
+  ${ASSIGNEE:+--assignee "$ASSIGNEE"}
 # Add --reviewer <name> only if the user gave a name in Step 1.
 # Add --label "<label>" for each confirmed label (see “PR metadata: assignee and labels”). Skip missing labels and report the skip.
 # With no ticket key: --title "short description" (no prefix)
