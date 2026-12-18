@@ -21,13 +21,6 @@ jobs:
       - name: Check shell syntax
         run: sh -n scripts/preflight.sh
 
-      - name: Ensure ShellCheck is installed
-        run: |
-          if ! command -v shellcheck >/dev/null 2>&1; then
-            sudo apt-get update
-            sudo apt-get install -y shellcheck
-          fi
-
       - name: Run ShellCheck
         run: shellcheck scripts/preflight.sh
 
