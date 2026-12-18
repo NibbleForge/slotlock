@@ -21,7 +21,9 @@ Version: 1.0, updated 2026-12-18.
 
 ```bash
 git status --short
-git branch --show-current
+branch=$(git branch --show-current)
+echo "branch: $branch"
+case "$branch" in dev|main|master) echo "protected branch; confirm before commit"; exit 1;; esac
 ```
 
 If `git status --short` prints nothing, stop with "Nothing to commit."
@@ -49,6 +51,7 @@ fi
 Scan the staged diff using the same pattern as the create-pr skill. Stop on any match and ask the user.
 
 ```bash
+set -o pipefail
 git diff --cached | grep '^+' | grep -v '^+++' | grep -Ein 'api[_-]?key|password|passwd|token|BEGIN [A-Z ]*PRIVATE KEY|ghp_|github_pat_|sk-[A-Za-z0-9]{10,}' && { echo "SCAN MATCH: stop, show the match, ask the user"; exit 1; } || echo "scan clean (staged)"
 ```
 
@@ -63,7 +66,10 @@ Use a one-line message: `chore: auto-commit (<N> files)`, where `<N>` is the sta
 
 ### 5. Commit
 
+If nothing is staged, stop with "Nothing to commit."
+
 ```bash
+git diff --cached --quiet && { echo "Nothing to commit"; exit 0; }
 git commit -m "<message>"
 git rev-parse --short HEAD
 ```
