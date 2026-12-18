@@ -8,3 +8,6 @@
 
 # Per-developer Freebuff project binding — not committed.
 .freebuff/
+
+# Node dependencies (Husky git hooks)
+node_modules/

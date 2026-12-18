@@ -1,0 +1,6 @@
+# <type>: <short summary> (max 72 chars)
+#
+# Types: feat, fix, docs, chore, refactor, test, ci, style
+# Body (optional): explain why, not what.
+#
+# Reference: ticket key, e.g. SLK-123
