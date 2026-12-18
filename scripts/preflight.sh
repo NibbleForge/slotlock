@@ -36,6 +36,18 @@ else
   warn "pre-commit not found; run 'pre-commit install' once after clone (see README)"
 fi
 
+if command -v node >/dev/null 2>&1; then
+  ok "node $(node --version)"
+else
+  warn "node not found; Husky hooks will not install"
+fi
+
+if command -v npm >/dev/null 2>&1; then
+  ok "npm $(npm --version)"
+else
+  warn "npm not found; Husky hooks will not install"
+fi
+
 if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   if git ls-files | grep -qx '.env' || git ls-files | grep -qx '.infisical.json'; then
     bad ".env or .infisical.json is tracked by git; remove it from the index"

@@ -5,15 +5,16 @@ description: Commits the current working-tree changes with a concise message whe
 
 # Auto-commit
 
-Version: 1.1, updated 2026-12-18.
+Version: 1.2, updated 2026-12-19.
 
 ## Guardrails
 
 - Never commit secrets, `.env`, `.env.*`, or `.infisical.json`. Never force-push. Never push or merge.
 - Stop on `dev`, `main`, or `master`, or in detached HEAD (empty branch name), unless the user confirms committing there.
 - If the working tree is clean, report "Nothing to commit" and stop. Do not create an empty commit.
-- Stage all changes with `git add -A`, then unstage secret files. Never stage secret files.
+- Stage all changes with `git add -A`, then unstage secret files. Never stage secret files. This includes code, docs, and config files.
 - If a secret scan matches, stop and ask the user.
+- Husky runs Gitleaks and commitlint on the resulting commit. The message must be a conventional commit (`type: subject`), or use the exempt form `chore: auto-commit (N files)`. If a hook fails, the commit does not happen; fix the problem and run the commit step again.
 
 ## Steps
 
@@ -31,7 +32,7 @@ If `git branch --show-current` prints nothing, stop: detached HEAD.
 
 ### 2. Stage changes
 
-Stage all changes, then unstage secret files:
+Stage all changes (code, docs, config), then unstage secret files:
 
 ```bash
 git add -A
@@ -62,7 +63,9 @@ git diff --cached --stat
 git log -5 --pretty=%s
 ```
 
-Use a one-line message: `chore: auto-commit (<N> files)`, where `<N>` is the staged file count. If the branch name contains a ticket key (`<PROJECT>-<number>`), prefix the message with that key followed by a colon and a space, e.g. `SLK-123: chore: auto-commit (3 files)`. If the diff is small and focused, replace the generic message with a short summary inferred from the stat.
+Build the message from the staged files, not from a generic count. Pick a conventional-commit type that matches the change (`docs`, `feat`, `fix`, `chore`, `ci`, `refactor`, etc.) and a short subject naming what changed, e.g. `docs: add husky guide and update auto-commit skill`. When the branch has a ticket key, include it in the subject (e.g. `docs: add husky guide (SLK-123)`) so the Husky ticket check passes. The message must be a valid conventional commit.
+
+Fall back to `chore: auto-commit (<N> files)` only when the staged files are too mixed to summarize. That form is exempt from the Husky ticket check and passes commitlint.
 
 ### 5. Commit
 
