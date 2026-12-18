@@ -65,6 +65,7 @@ Before Step 5 (push):
 ## PR metadata: assignee and labels (optional but recommended)
 
 - **Assignee:** default to the authenticated user. Resolve the login first with `gh api user --jq .login` and pass `--assignee <login>` (more reliable than `@me`, which some `gh` versions fail to resolve). If the user names another assignee, use that name instead. If resolution fails, skip assignee and report the skip.
+- **Reviewers:** default to the reviewers listed in `.github/CODEOWNERS` (e.g. `@NibbleForge/nibbleforge-devs`). Confirm with the user before adding. Use `--reviewer <name>` for each confirmed reviewer; skip if none confirmed and report the skip.
 - **Labels:** optional. Infer from the branch prefix only when it is clear:
   - `feat/` or `feature/` -> `Feature`
   - `fix/` or `bugfix/` -> `Bug`
@@ -72,17 +73,11 @@ Before Step 5 (push):
   - `docs/` -> `Documentation`
   - `refactor/` -> `Refactor`
   - `chore/` -> `Chore`
-- **Labels from commit files:** when the branch prefix is missing or ambiguous, infer labels from the files changed in the PR (use `git diff --name-only "origin/$CONFIRMED_BASE..HEAD"`):
-  - Only documentation files (`*.md`, `docs/`) -> `Documentation`
-  - Only config/infra files (`.github/`, `Dockerfile`, `docker-compose*.yml`, `composer.json`, `*.yml`, `*.yaml`) -> `Chore`
-  - Only test files (`*Test.php`, `*.test.*`, `*_spec.*`) -> `Tests` (create the label if missing, or skip and report)
-  - Source code changes -> keep the branch-prefix label, or `Feature` when no prefix exists
-  - Mixed file types -> use the branch-prefix label; if none, ask the user
   - `test/` or `tests/` -> `Test`
   - `perf/` -> `Performance`
   - `security/` -> `Security`
   - `ci/` or `workflow/` -> `CI`
-  - If the branch has no clear prefix, ask the user whether to add a label. Never guess.
+- If the branch has no clear prefix, ask the user whether to add a label. Never guess.
 - **Label safety:** only use labels that already exist in the GitHub repo. Before adding `--label`, check with `gh label list` (or rely on `gh pr create` error). If a label is missing, skip it and report the skip. Do not create labels from this skill.
 - **Breaking change:** if the user says the PR is a breaking change, add the `Breaking change` label only if it exists; otherwise report the skip.
 - **Multiple labels:** pass each with its own `--label` flag. If none apply, create the PR with no labels.
@@ -185,10 +180,10 @@ Rules:
 - If files are already staged (`git diff --cached --name-only` is not empty), list them in the confirmation. Ask: include them in this PR, or unstage them first? Do not mix them in silently.
 - If the branch has no ticket key (e.g. `kryss/feat/add-repo-hygiene-rules`), ask for it. Never invent one. A ticket key in the branch means a `<PROJECT>-<number>` key anywhere in the name — `SLK-123` is one, and so is `APP-45` or `PROJ-9`: `printf '%s\n' "$BRANCH" | grep -Eoi '[A-Z]{2,}-[0-9]+' | sort -u`. One key: that is the ticket key for the title, body, and Step 5a link. More than one distinct key: ask the user which ticket this PR is for; do not link all of them silently. No key: ask the user, as above, and show the branch-word draft title with the question. Draft title from branch words: drop the leading owner segment, drop one leading feat/fix/chore/docs/refactor/test/hotfix prefix word, turn `-` and `_` into spaces, keep the remaining words as-is.
 - If `Dockerfile`, a Compose file (`docker-compose.yml`, `compose.yml`, or `compose.yaml`), or `composer.json` is missing, Step 2 local checks cannot run. Do not stop. Name the missing files, skip all of Step 2, go to Step 3, and in Step 3 and the PR body write “Local checks skipped: <missing files> absent. No code checks run.” (Skip this only on the fast path above, which already skips Step 2.)
-- Ask: “Who reviews this PR?” Use `--reviewer <name>` in Step 5 only if the user gives a name.
+- Ask: “Who reviews this PR?” Read `.github/CODEOWNERS` (if present) and propose its reviewers (e.g. `@NibbleForge/nibbleforge-devs`) as the default; confirm with the user before adding. Use `--reviewer <name>` in Step 5 for each confirmed reviewer.
 - Booking-related means: changed files or the diff match `Booking|booking|Concurrency` (case-insensitive), or the user says it is booking-related. If unsure, ask the user.
 
-Show branch, base, ticket key, draft title and body, uncommitted files, the base-moved count, and the `git log origin/$CONFIRMED_BASE..HEAD` list. Wait for confirmation.
+Show branch, base, ticket key, draft title and body, uncommitted files, the base-moved count, assignee, reviewers, labels, and the `git log origin/$CONFIRMED_BASE..HEAD` list. Wait for confirmation.
 
 ### 2. Stage first, then run checks before commit
 
@@ -253,7 +248,7 @@ git ls-files --others --exclude-standard   # new untracked files
 
 Stop only if a file that is staged also appears above: its staged copy is stale. Re-stage it by name and run Step 2 again. Do not confirm with a stale staged copy. Unrelated unstaged or untracked files do not stop this step; name them in the confirmation and leave them unstaged.
 
-Show the final title, final body with actual Step 2 commands and results, staged file list (`git diff --cached --stat`), base, and reviewer. Wait for confirmation before commit, push, or create.
+Show the final title, final body with actual Step 2 commands and results, staged file list (`git diff --cached --stat`), base, assignee, reviewers, and labels. Wait for confirmation before commit, push, or create.
 
 ### 4. Secret scan, then commit the staged files
 
@@ -330,7 +325,7 @@ gh pr create \
   --title "<ticket-key>: short description" \
   --body-file "$BODY" \
   ${ASSIGNEE:+--assignee "$ASSIGNEE"}
-# Add --reviewer <name> only if the user gave a name in Step 1.
+# Add --reviewer <name> for each confirmed reviewer (user-named or from .github/CODEOWNERS). Skip if none confirmed.
 # Add --label "<label>" for each confirmed label (see “PR metadata: assignee and labels”). Skip missing labels and report the skip.
 # With no ticket key: --title "short description" (no prefix)
 # If assignee cannot be resolved, omit --assignee and report the skip.
