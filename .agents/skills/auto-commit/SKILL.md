@@ -5,7 +5,7 @@ description: Commits the current working-tree changes with a concise message whe
 
 # Auto-commit
 
-Version: 1.0, updated 2026-12-18.
+Version: 1.1, updated 2026-12-18.
 
 ## Guardrails
 
