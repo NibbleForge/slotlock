@@ -8,7 +8,7 @@ SlotLock uses [Husky](https://typicode.github.io/husky/) (v9) to run git hooks f
 | --- | --- | --- |
 | `pre-commit` | `.husky/pre-commit` | Runs `pre-commit run gitleaks` (Gitleaks v8.30.1) using `.pre-commit-config.yaml`. Blocks commits that contain secrets. |
 | `commit-msg` | `.husky/commit-msg` | Extracts a Jira ticket (`SLK-NNN`) from the branch name and requires it in the commit message. Exempts `chore: auto-commit (...)` messages. Then runs `commitlint` (conventional commits). |
-| `pre-push` | `.husky/pre-push` | Validates the branch name matches `<name>/<type-or-ticket>/<short-desc>` (for example `kryss/SLK-123/add-login`). Skips protected branches: `main`, `master`, `dev`, `staging`, and detached HEAD. |
+| `pre-push` | `.husky/pre-push` | Validates the branch name matches `<name>/<type-or-ticket>/<short-desc>` and is at most 72 characters (for example `kryss/SLK-123/add-login`). Skips protected branches: `main`, `master`, `dev`, `staging`, and detached HEAD. |
 
 `commitlint` config: `commitlint.config.js` extends `@commitlint/config-conventional`.
 
@@ -49,10 +49,10 @@ feat: add login form (SLK-123)
 
 ### pre-push (branch name)
 
-Runs on `git push`. Protected branches pass. Other branches must match `<name>/<type-or-ticket>/<short-desc>` using lowercase letters, digits, dots, underscores, and hyphens.
+Runs on `git push`. Protected branches pass. Other branches must match `<name>/<type-or-ticket>/<short-desc>` using lowercase letters, digits, dots, underscores, and hyphens, and must be at most 72 characters long.
 
 Accepted: `kryss/SLK-123/add-login`, `kryss/feat/add-login`.
-Rejected: `SLK-123-short-description`, `myBranch`.
+Rejected: `SLK-123-short-description`, `myBranch`, or any name longer than 72 characters.
 
 ## Skip hooks for one commit
 
@@ -87,6 +87,7 @@ Use this only for emergencies. The hooks exist to catch secrets and format error
 | Commit blocked: "commit message must include SLK-..." | Branch has a ticket but message lacks it | Add the ticket key to the message |
 | Commit blocked by commitlint | Message not conventional | Use a type prefix: `feat:`, `fix:`, `docs:`, `chore:`, etc. |
 | Push blocked: "branch name must match..." | Branch name format wrong | Rename the branch to `<name>/<type-or-ticket>/<short-desc>` |
+| Push blocked: "branch name is too long..." | Branch name has more than 72 characters | Rename the branch to a shorter name (max 72 characters) |
 | Gitleaks blocks commit | Secret detected in staged files | Remove the secret; revoke at provider if already pushed |
 | Hooks not running after clone | `npm install` not run, or `.husky/_/` missing | Run `npm install` |
 
