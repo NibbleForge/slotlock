@@ -14,6 +14,7 @@ Version: 1.1, updated 2026-12-18.
 - If the working tree is clean, report "Nothing to commit" and stop. Do not create an empty commit.
 - Stage all changes with `git add -A`, then unstage secret files. Never stage secret files.
 - If a secret scan matches, stop and ask the user.
+- Husky runs Gitleaks and commitlint on the resulting commit. If a hook fails, the commit does not happen; fix the problem and run the commit step again.
 
 ## Steps
 
