@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev, main]
+
+permissions:
+  contents: read
+
+jobs:
+  preflight:
+    name: Preflight script
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Check shell syntax
+        run: sh -n scripts/preflight.sh
+
+      - name: Ensure ShellCheck is installed
+        run: |
+          if ! command -v shellcheck >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y shellcheck
+          fi
+
+      - name: Run ShellCheck
+        run: shellcheck scripts/preflight.sh
+
+  compose-validate:
+    name: Compose validation
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Find Compose file
+        id: compose
+        run: |
+          file=""
+
+          for candidate in compose.yaml compose.yml docker-compose.yaml docker-compose.yml; do
+            if [ -f "$candidate" ]; then
+              file="$candidate"
+              break
+            fi
+          done
+
+          if [ -n "$file" ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "file=$file" >> "$GITHUB_OUTPUT"
+            echo "Found Compose file: $file"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No Compose file exists. Skipped Compose validation."
+          fi
+
+      - name: Validate Compose file
+        if: steps.compose.outputs.exists == 'true'
+        env:
+          COMPOSE_FILE_PATH: ${{ steps.compose.outputs.file }}
+        run: docker compose -f "$COMPOSE_FILE_PATH" config --quiet
+
+      - name: Report skipped checks
+        if: steps.compose.outputs.exists == 'false'
+        run: |
+          echo "Skipped checks:"
+          echo "- Compose validation (no Compose file exists yet)"
+
+          {
+            echo "### Skipped checks"
+            echo "- Compose validation: no Compose file exists yet."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Report checks not added yet
+        run: |
+          echo "Not run yet: Pint, Larastan, tests, Docker build (no Laravel app yet)."
+
+          {
+            echo "### Not run yet"
+            echo "- Pint, Larastan, tests, Docker build: no Laravel app yet."
+          } >> "$GITHUB_STEP_SUMMARY"
