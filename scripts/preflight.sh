@@ -6,11 +6,35 @@ ok()   { echo "ok:   $1"; }
 warn() { echo "warn: $1"; }
 bad()  { echo "fail: $1"; fail=1; }
 
-command -v git >/dev/null 2>&1 && ok "git $(git --version | awk '{print $NF}')" || bad "git not found (see SETUP.md)"
-command -v docker >/dev/null 2>&1 && ok "docker $(docker --version | awk '{print $3}' | tr -d ,)" || bad "docker not found (see SETUP.md)"
-docker compose version >/dev/null 2>&1 && ok "docker compose plugin" || bad "docker compose plugin missing (see SETUP.md)"
-command -v infisical >/dev/null 2>&1 && ok "infisical CLI (Option A only)" || warn "infisical CLI not found; use Option B (.env fallback) or see SETUP.md"
-command -v pre-commit >/dev/null 2>&1 && ok "pre-commit" || warn "pre-commit not found; run 'pre-commit install' once after clone (see README)"
+if command -v git >/dev/null 2>&1; then
+  ok "git $(git --version | awk '{print $NF}')"
+else
+  bad "git not found (see SETUP.md)"
+fi
+
+if command -v docker >/dev/null 2>&1; then
+  ok "docker $(docker --version | awk '{print $3}' | tr -d ,)"
+else
+  bad "docker not found (see SETUP.md)"
+fi
+
+if docker compose version >/dev/null 2>&1; then
+  ok "docker compose plugin"
+else
+  bad "docker compose plugin missing (see SETUP.md)"
+fi
+
+if command -v infisical >/dev/null 2>&1; then
+  ok "infisical CLI (Option A only)"
+else
+  warn "infisical CLI not found; use Option B (.env fallback) or see SETUP.md"
+fi
+
+if command -v pre-commit >/dev/null 2>&1; then
+  ok "pre-commit"
+else
+  warn "pre-commit not found; run 'pre-commit install' once after clone (see README)"
+fi
 
 if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   if git ls-files | grep -qx '.env' || git ls-files | grep -qx '.infisical.json'; then
