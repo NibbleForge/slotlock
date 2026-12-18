@@ -5,7 +5,7 @@ description: Commits the current working-tree changes with a concise message whe
 
 # Auto-commit
 
-Version: 1.2, updated 2026-12-19.
+Version: 1.3, updated 2026-12-19.
 
 ## Guardrails
 
@@ -14,7 +14,7 @@ Version: 1.2, updated 2026-12-19.
 - If the working tree is clean, report "Nothing to commit" and stop. Do not create an empty commit.
 - Stage all changes with `git add -A`, then unstage secret files. Never stage secret files. This includes code, docs, and config files.
 - If a secret scan matches, stop and ask the user.
-- Husky runs Gitleaks and commitlint on the resulting commit. The message must be a conventional commit (`type: subject`), or use the exempt form `chore: auto-commit (N files)`. If a hook fails, the commit does not happen; fix the problem and run the commit step again.
+- Husky runs Gitleaks and commitlint on the resulting commit. The message must be a conventional commit (`type: subject`), or use the exempt form `chore: auto-commit (N files)`. The subject must be at most 74 characters. If a hook fails, the commit does not happen; fix the problem and run the commit step again.
 
 ## Steps
 
@@ -63,7 +63,7 @@ git diff --cached --stat
 git log -5 --pretty=%s
 ```
 
-Build the message from the staged files, not from a generic count. Pick a conventional-commit type that matches the change (`docs`, `feat`, `fix`, `chore`, `ci`, `refactor`, etc.) and a short subject naming what changed, e.g. `docs: add husky guide and update auto-commit skill`. When the branch has a ticket key, include it in the subject (e.g. `docs: add husky guide (SLK-123)`) so the Husky ticket check passes. The message must be a valid conventional commit.
+Build the message from the staged files, not from a generic count. Pick a conventional-commit type that matches the change (`docs`, `feat`, `fix`, `chore`, `ci`, `refactor`, etc.) and a short subject naming what changed, e.g. `docs: add husky guide and update auto-commit skill`. When the branch has a ticket key, include it in the subject (e.g. `docs: add husky guide (SLK-123)`) so the Husky ticket check passes. The subject must be at most 74 characters. The message must be a valid conventional commit.
 
 Fall back to `chore: auto-commit (<N> files)` only when the staged files are too mixed to summarize. That form is exempt from the Husky ticket check and passes commitlint.
 
