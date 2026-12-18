@@ -4,7 +4,7 @@
 
 **Goal:** Add Husky (npm) git hooks for commits, complementing the custom `auto-commit` skill, while keeping the existing Gitleaks pre-commit scan.
 
-**Architecture:** Introduce a minimal `package.json` with Husky devDependency and a `prepare` script; add `.husky/pre-commit` running Gitleaks and `.husky/commit-msg` validating conventional-commit format (so `auto-commit`'s messages pass). Keep Python `pre-commit` as backup until hooks verified; document setup in ONBOARDING.
+**Architecture:** Introduce a minimal `package.json` with Husky devDependency and a `prepare` script; add `.husky/pre-commit` running Gitleaks and `.husky/commit-msg` validating conventional-commit format (so `auto-commit`'s messages pass). `.pre-commit-config.yaml` stays as the scan source Husky calls. Document setup in ONBOARDING.
 
 **Tech Stack:** Node 22, npm, Husky, commitlint (conventional commits), Gitleaks, git.
 
@@ -62,17 +62,22 @@ Append `node_modules/` (and `package-lock.json` stays tracked).
 
 - [ ] **Step 2b: Add a Node/npm check to `scripts/preflight.sh`**
 
-Warn (not fail) if `node` or `npm` is missing, so a fresh clone knows Husky hooks won't install.
+Add after the `pre-commit` check:
+```sh
+if command -v node >/dev/null 2>&1; then ok "node $(node --version)"; else warn "node not found; Husky hooks will not install"; fi
+if command -v npm >/dev/null 2>&1; then ok "npm $(npm --version)"; else warn "npm not found; Husky hooks will not install"; fi
+```
+Warn (not fail) if `node` or `npm` is missing.
 
 - [ ] **Step 3: Install dependencies**
 
 Run: `npm install`
-Expected: `node_modules/` and `package-lock.json` created; `.husky/` not yet.
+Expected: `node_modules/` and `package-lock.json` created; `.husky/_/` created by the `prepare` script (Husky internals, gitignored).
 
 - [ ] **Step 4: Commit**
 
 ```bash
-git add package.json package-lock.json .gitignore
+git add package.json package-lock.json .gitignore scripts/preflight.sh
 git commit -m "chore: add husky npm git hook tooling"
 ```
 
@@ -84,22 +89,20 @@ git commit -m "chore: add husky npm git hook tooling"
 - Create: `commitlint.config.js`
 
 **Interfaces:**
-- Consumes: Gitleaks binary (already required by preflight).
-- Produces: executable hook scripts.
+- Consumes: `pre-commit` (already required by preflight) running the existing Gitleaks config.
+- Produces: hook scripts (plain shell lines, Husky v9 format).
 
-- [ ] **Step 1: Init Husky**
+- [ ] **Step 1: Init Husky (once)**
 
 Run: `npx husky init`
-Expected: `.husky/` directory with `pre-commit` sample.
+Expected: `.husky/` directory with a sample `pre-commit` (runs `npm test`) and `.husky/.gitignore` containing `_` (generated; commit it). Husky v9 format: hooks are plain shell lines, no shebang or `_/husky.sh` source. Do not run this twice.
 
-- [ ] **Step 2: Write `.husky/pre-commit`**
+- [ ] **Step 2: Replace `.husky/pre-commit`**
 
-Use `pre-commit` so the existing Gitleaks config and binary are reused (no separate gitleaks install):
+Replace the generated sample with the Gitleaks scan:
 
 ```sh
-#!/usr/bin/env sh
-. "$(dirname -- "$0")/_/husky.sh"
-pre-commit run gitleaks || exit 1
+pre-commit run gitleaks
 ```
 
 - [ ] **Step 3: Write `commitlint.config.js`**
@@ -111,14 +114,13 @@ module.exports = { extends: ['@commitlint/config-conventional'] };
 - [ ] **Step 4: Write `.husky/commit-msg`**
 
 ```sh
-#!/usr/bin/env sh
-. "$(dirname -- "$0")/_/husky.sh"
 npx --no -- commitlint --edit "$1"
 ```
 
-- [ ] **Step 5: Make hooks executable**
+- [ ] **Step 5: Make hooks executable (if not already)**
 
 Run: `chmod +x .husky/pre-commit .husky/commit-msg`
+(Husky v9 `init` sets these bits; run only if `ls -l` shows they are missing.)
 
 - [ ] **Step 6: Commit**
 
@@ -127,7 +129,7 @@ git add .husky commitlint.config.js
 git commit -m "chore: add gitleaks and commitlint husky hooks"
 ```
 
-### Task 2b: Add a commit message template
+### Task 3: Add a commit message template
 
 **Files:**
 - Create: `.gitmessage`
@@ -151,14 +153,15 @@ git commit -m "chore: add gitleaks and commitlint husky hooks"
 
 Run: `git config commit.template .gitmessage`
 
-- [ ] **Step 3: Commit**
+- [ ] **Step 3: Stage (commit with Task 4)**
+
+Stage `.gitmessage`; it is committed together with the ONBOARDING and skill doc changes in Task 5.
 
 ```bash
 git add .gitmessage
-git commit -m "chore: add commit message template"
 ```
 
-### Task 3: Verify hooks work with auto-commit flow
+### Task 4: Verify hooks work with auto-commit flow
 
 **Files:** none modified.
 
@@ -175,8 +178,8 @@ rm -f secret-test.txt /tmp/secret-test.txt
 
 - [ ] **Step 2: Test commit-msg accepts auto-commit message**
 
-Run: `echo "chore: auto-commit (1 files)" | npx commitlint`
-Expected: no errors.
+Run: `echo "chore: auto-commit (1 files)" | npx commitlint --config commitlint.config.js`
+Expected: no errors. (Conventional commits allow this subject; `subject-case` and `header-max-length` pass.)
 
 - [ ] **Step 3: Test commit-msg rejects bad message**
 
@@ -185,17 +188,20 @@ Expected: error.
 
 - [ ] **Step 4: Confirm fresh clone installs hooks**
 
-Run: `rm -rf node_modules .husky && npm install && ls .husky`
-Expected: hooks restored via `prepare`.
+Run (in a fresh clone, not the working tree):
+```bash
+git clone . /tmp/slotlock-clone && cd /tmp/slotlock-clone && npm install && ls .husky && rm -rf /tmp/slotlock-clone
+```
+Expected: `.husky/` present with `pre-commit` and `commit-msg` (tracked files) plus `.husky/_/` (generated).
 
-### Task 4: Document in ONBOARDING and auto-commit skill
+### Task 5: Document in ONBOARDING and auto-commit skill
 
 **Files:**
 - Modify: `ONBOARDING.md`
 - Modify: `.agents/skills/auto-commit/SKILL.md`
 - Modify: `.claude/skills/auto-commit/SKILL.md`
 
-- [ ] **Step 1: Add Husky setup note to ONBOARDING** (after pre-commit install line): `npm install` installs Husky hooks; run once per clone. Add rollback note: skip hooks for one commit with `git commit --no-verify` or `HUSKY=0 git commit ...`.
+- [ ] **Step 1: Add Husky setup note to ONBOARDING** (after pre-commit install line): `npm install` installs Husky hooks; run once per clone. Add the commit template command: `git config commit.template .gitmessage`. Add rollback note: skip hooks for one commit with `git commit --no-verify` or `HUSKY=0 git commit ...`. Add decision note: keep `.pre-commit-config.yaml` (Husky's pre-commit calls it); do not require `pre-commit install` once Husky is active.
 
 - [ ] **Step 2: Add one line to auto-commit skill Guardrails:** "Husky runs Gitleaks and commitlint on the resulting commit. If a hook fails, the commit does not happen; fix the problem and run the commit step again."
 
@@ -206,11 +212,11 @@ Run: `cp .agents/skills/auto-commit/SKILL.md .claude/skills/auto-commit/SKILL.md
 - [ ] **Step 4: Commit**
 
 ```bash
-git add ONBOARDING.md .agents/skills/auto-commit/SKILL.md .claude/skills/auto-commit/SKILL.md
+git add ONBOARDING.md .agents/skills/auto-commit/SKILL.md .claude/skills/auto-commit/SKILL.md .gitmessage
 git commit -m "docs: document husky git hooks"
 ```
 
-### Task 4b: Add CI check for hooks
+### Task 6: Add CI check for hooks
 
 **Files:**
 - Modify: `.github/workflows/ci.yml`
@@ -221,7 +227,18 @@ git commit -m "docs: document husky git hooks"
 
 - [ ] **Step 1: Add a `node-hooks` job**
 
-Run `actions/setup-node`, `npm ci`, then `echo "chore: test (1 files)" | npx commitlint`.
+```yaml
+  node-hooks:
+    name: Node hooks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: echo "chore: test (1 files)" | npx commitlint --config commitlint.config.js
+```
 
 - [ ] **Step 2: Commit**
 
@@ -230,7 +247,7 @@ git add .github/workflows/ci.yml
 git commit -m "ci: check husky commit hooks"
 ```
 
-### Task 5: Verify
+### Task 7: Verify
 
 - [ ] **Step 1: Byte-identical skill copies**
 
