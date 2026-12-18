@@ -1,19 +1,19 @@
-name: Promotion PR metadata
+name: PR metadata
 
 on:
   pull_request:
     types: [opened, reopened]
-    branches: [staging, main]
+    branches: [dev, staging, main]
 
 permissions:
   pull-requests: write
 
 jobs:
   assign-and-label:
-    name: Assign and label promotion PR
+    name: Assign and label PR
     runs-on: ubuntu-latest
     steps:
-      - name: Detect promotion and apply metadata
+      - name: Detect PR type and apply metadata
         env:
           BASE: ${{ github.event.pull_request.base.ref }}
           HEAD: ${{ github.event.pull_request.head.ref }}
@@ -22,14 +22,42 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          is_promotion=false
-          env_label=""
-          if [ "$BASE" = "staging" ] && [ "$HEAD" = "dev" ]; then is_promotion=true; env_label="Staging"; fi
-          if [ "$BASE" = "main" ] && [ "$HEAD" = "staging" ]; then is_promotion=true; env_label="Production"; fi
-          if [ "$is_promotion" != "true" ]; then
-            echo "Not a promotion PR; skipping."
+
+          # Resolve label from branch prefix (feature PRs targeting dev).
+          label_from_prefix() {
+            case "$1" in
+              feat/*|feature/*) echo "Feature" ;;
+              fix/*|bugfix/*) echo "Bug" ;;
+              hotfix/*) echo "Hotfix" ;;
+              docs/*) echo "Documentation" ;;
+              refactor/*) echo "Refactor" ;;
+              chore/*) echo "Chore" ;;
+              test/*|tests/*) echo "Test" ;;
+              perf/*) echo "Performance" ;;
+              security/*) echo "Security" ;;
+              ci/*|workflow/*) echo "CI" ;;
+              *) echo "" ;;
+            esac
+          }
+
+          labels=""
+          if [ "$BASE" = "staging" ] && [ "$HEAD" = "dev" ]; then
+            labels="Promotion,Staging"
+          elif [ "$BASE" = "main" ] && [ "$HEAD" = "staging" ]; then
+            labels="Promotion,Production"
+          elif [ "$BASE" = "dev" ]; then
+            l="$(label_from_prefix "$HEAD")"
+            if [ -n "$l" ]; then labels="$l"; fi
+          else
+            echo "Not a handled PR type; skipping."
             exit 0
           fi
-          echo "Promotion PR detected: $HEAD -> $BASE"
-          gh pr edit "$PR" --add-assignee "$AUTHOR" --add-label "Promotion,$env_label"
-          echo "Assigned to $AUTHOR and labeled Promotion,$env_label."
+
+          echo "PR type handled: $HEAD -> $BASE"
+          if [ -n "$labels" ]; then
+            gh pr edit "$PR" --add-assignee "$AUTHOR" --add-label "$labels"
+            echo "Assigned to $AUTHOR and labeled $labels."
+          else
+            gh pr edit "$PR" --add-assignee "$AUTHOR"
+            echo "Assigned to $AUTHOR (no label inferred)."
+          fi
