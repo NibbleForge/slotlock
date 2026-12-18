@@ -63,9 +63,9 @@ git diff --cached --stat
 git log -5 --pretty=%s
 ```
 
-Default message: `chore: auto-commit (<N> files)`, where `<N>` is the staged file count. This form is exempt from the Husky ticket check and passes commitlint. Do not prefix it with a ticket key (that breaks conventional-commit format).
+Build the message from the staged files, not from a generic count. Pick a conventional-commit type that matches the change (`docs`, `feat`, `fix`, `chore`, `ci`, `refactor`, etc.) and a short subject naming what changed, e.g. `docs: add husky guide and update auto-commit skill`. When the branch has a ticket key, include it in the subject (e.g. `docs: add husky guide (SLK-123)`) so the Husky ticket check passes. The message must be a valid conventional commit.
 
-If the diff is small and focused, you may replace the default with a short conventional-commit summary, e.g. `docs: update husky guide`. When the branch has a ticket key, include it in the subject (e.g. `docs: update husky guide (SLK-123)`) so the Husky ticket check passes. The summary must still be a valid conventional commit.
+Fall back to `chore: auto-commit (<N> files)` only when the staged files are too mixed to summarize. That form is exempt from the Husky ticket check and passes commitlint.
 
 ### 5. Commit
 
