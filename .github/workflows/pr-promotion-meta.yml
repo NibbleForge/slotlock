@@ -25,7 +25,13 @@ jobs:
 
           # Resolve label from branch prefix (feature PRs targeting dev).
           label_from_prefix() {
-            case "$1" in
+            # Strip a leading user/owner segment (e.g. kryss/chore/...) so
+            # personal branch prefixes still resolve to a type label.
+            local branch="$1"
+            case "$branch" in
+              */*/*) branch="${branch#*/}" ;;
+            esac
+            case "$branch" in
               feat/*|feature/*) echo "Feature" ;;
               fix/*|bugfix/*) echo "Bug" ;;
               hotfix/*) echo "Hotfix" ;;
