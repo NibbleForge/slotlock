@@ -1,26 +1,27 @@
 ---
 name: create-pr
 description: Creates a GitHub pull request for the current branch using the gh CLI. Use when the user asks to create, open, submit, or raise a PR / pull request. Never merges.
-compatibility: "Requires git and authenticated gh CLI (repo scope). Default base dev. Step 2 needs Docker, Compose, PHP, and a Mongo replica set."
+compatibility: "Requires git and authenticated gh CLI (repo scope). Default base: staging on dev, main on staging, otherwise dev. Step 2 needs Docker, Compose, PHP, and a Mongo replica set."
 ---
 
 # Create a pull request
 
-Version: 1.19, updated 2026-12-18. If this file has no version line, you read a stale copy: stop and report it.
+Version: 1.20, updated 2026-12-18. If this file has no version line, you read a stale copy: stop and report it.
 
 ## Guardrails
 
 - Never push to or merge into `dev` or `main` directly, and never force-push. Never merge the PR.
-- Default base is `dev`. Use another base only if the user confirms it in Step 1.
-- Stop on `dev`, on `main`, on `master`, or in detached HEAD (empty `git branch --show-current`).
+- Default base is `staging` on `dev`, `main` on `staging`, otherwise `dev`. Use another base only if the user confirms it in Step 1.
+- Stop on `main`, on `master`, or in detached HEAD (empty `git branch --show-current`). Allow `dev` only when the confirmed base is `staging`. Allow `staging` only when the confirmed base is `main`.
 - Stage named files only. Never stage `.env`, `.env.*` (except `.env.example`), or `.infisical.json`.
 - If a check fails, stop and report the command and error. Do not fix it silently.
 - Stop on the first failing command. In bash, run blocks with `set -e` unless a line says otherwise. In PowerShell, check `$LASTEXITCODE` after each native command. The only commands allowed to fail are the `gh pr view` probes (fast path and Step 1), judged by their message, not their exit code; and Step 5a Jira actions, which are reported and skipped (see Step 5a) because the PR already exists by then.
 - Always generate a PR body file before creating the PR. Use the PR body template below. Fill Summary (Why/What/Impact) from the change and commits, write the Jira section with a clickable link when a real ticket key (`<PROJECT>-<number>`, e.g. `SLK-123`) exists (otherwise `None`), write Test plan with exact commands/results or the fast-path note, complete the Config/secrets & infra checklist, and write Risk with a Low/Medium/High level.
 - Link Jira only from a real ticket key (`<PROJECT>-<number>`, e.g. `SLK-123`) found in the branch name (Step 5a). Never invent a key or a Jira site. Step 5a now does two actions on that ticket: link the branch URL, and send the PR link to the ticket (as a remote link or as a comment).
 - This skill never runs `gh pr merge`, never approves a PR, and never changes repository settings.
-- Base branch rules: default base is `dev`. Only use another base if the user confirms it in Step 1. If the user asks to target `main`, require explicit confirmation and warn that merging to `main` is usually done after staging verification (README/ONBOARDING). This skill still only opens the PR; it does not merge.
+- Base branch rules: default base is `staging` on `dev`, `main` on `staging`, otherwise `dev`. Only use another base if the user confirms it in Step 1. If the user asks to target `main`, require explicit confirmation and warn that merging to `main` is usually done after staging verification (README/ONBOARDING). This skill still only opens the PR; it does not merge.
 - Missing files behavior: if `Dockerfile`, any Compose file (`docker-compose.yml`, `compose.yml`, `compose.yaml`), or `composer.json` is missing, Step 2 cannot run. Do not stop. Name the missing files, skip all of Step 2, go to Step 3, and state in Step 3 and the PR body: “Local checks skipped: <missing files> absent. No code checks run.” (The fast path above already skips Step 2 and has its own wording.)
+- Promotion mode: skip Step 2. Write in the body: `Promotion PR: no local code checks run. Tests already passed on the source branch via feature PRs.` Re-run checks only if the base moved or the user asks.
 
 ## Repo checks (SlotLock, when files exist)
 
@@ -57,7 +58,7 @@ Before Step 5 (push):
 
 ## Base branch rules (clearer)
 
-- Default base is `dev`. Only use another base if the user confirms it in Step 1.
+- Default base is `staging` on `dev`, `main` on `staging`, otherwise `dev`. Only use another base if the user confirms it in Step 1.
 - If the user asks to target `main`, require explicit confirmation and warn: “Merging to `main` is usually done after staging verification (see README/ONBOARDING).” This skill still only opens the PR; it does not merge.
 - If the base has moved (`git rev-list --left-right --count HEAD...origin/<base>` shows the right side > 0): show counts, ask the user to continue or rebase by hand first. This skill does not rebase.
 - If the user chooses to rebase outside this skill, tell them the manual command pattern: `git fetch origin && git rebase origin/<base>` (resolve conflicts, then re-run checks). Do not execute it here.
@@ -95,20 +96,22 @@ Before Step 5 (push):
 
 Run these quick checks first (bash; in PowerShell run the same git/gh commands one by one, checking `$LASTEXITCODE` after each). Do not use `set -e` in this block: the `gh pr view` probe may fail with “no pull requests found”, and that is success. Judge it by its message. Any other error: stop and report it.
 
-First set `CONFIRMED_BASE`. Default is `dev`. If `origin/dev` does not exist, stop and ask the user to choose a base, then set `CONFIRMED_BASE` to that choice. Do not run the diff with an invalid base.
+First set `CONFIRMED_BASE`. Default is `staging` on `dev`, `main` on `staging`, otherwise `dev`. If the default base does not exist, stop and ask the user to choose a base, then set `CONFIRMED_BASE` to that choice. Do not run the diff with an invalid base.
 
 ```bash
 git fetch origin --prune
-# Default base is dev. If origin/dev is missing, ask the user to choose a base and set CONFIRMED_BASE to that choice.
-CONFIRMED_BASE=dev
+BRANCH=$(git branch --show-current)
+# Default base by branch (promotion mode: dev->staging, staging->main).
+if [ "$BRANCH" = "dev" ]; then CONFIRMED_BASE=staging; elif [ "$BRANCH" = "staging" ]; then CONFIRMED_BASE=main; else CONFIRMED_BASE=dev; fi
 if ! git rev-parse --verify "origin/$CONFIRMED_BASE" >/dev/null 2>&1; then
   echo "MISSING_BASE: origin/$CONFIRMED_BASE not found. Ask the user to choose a base."
   echo "After the user chooses, run: CONFIRMED_BASE=<chosen-base>; git rev-parse --verify \"origin/$CONFIRMED_BASE\" >/dev/null && echo \"$CONFIRMED_BASE\" > /tmp/pr-confirmed-base"
   exit 1
 fi
 echo "$CONFIRMED_BASE" > /tmp/pr-confirmed-base
-BRANCH=$(git branch --show-current)
-if [ -z "$BRANCH" ] || [ "$BRANCH" = "dev" ] || [ "$BRANCH" = "main" ] || [ "$BRANCH" = "master" ]; then echo "STOP: bad branch '$BRANCH'"; exit 1; fi
+if [ -z "$BRANCH" ] || [ "$BRANCH" = "main" ] || [ "$BRANCH" = "master" ]; then echo "STOP: bad branch '$BRANCH'"; exit 1; fi
+if [ "$BRANCH" = "dev" ] && [ "$CONFIRMED_BASE" != "staging" ]; then echo "STOP: dev source is allowed only for a promotion PR to staging"; exit 1; fi
+if [ "$BRANCH" = "staging" ] && [ "$CONFIRMED_BASE" != "main" ]; then echo "STOP: staging source is allowed only for a promotion PR to main"; exit 1; fi
 gh auth status                     # stop if not logged in
 pr_out=$(gh pr view "$BRANCH" --json number,title,url,state 2>&1) || true   # keep stderr; judge by message
 echo "$pr_out"   # JSON output = a PR exists: stop and report its URL. Text with "no pull requests found" = continue. Any other text = stop and report it.
@@ -129,8 +132,9 @@ Eligibility:
 - **Uncommitted** safe files join the fast path and are committed. Uncommitted files that do not match stay unstaged, are named in your report, and do not block the fast path. If there is nothing to put in the PR (no committed and no matching uncommitted files), stop.
 - A secret file (`.env*` except `.env.example`, `.infisical.json`) never matches.
 - `.gitignore` is flagged, never safe: a bad rule can hide files from Git. The same rule applies to `.ignore`.
+- Promotion mode (`dev`→`staging` or `staging`→`main`) always uses the normal path. Skip the fast-path eligibility check. Reason: the diff is usually code already reviewed in feature PRs.
 
-If eligible and no flagged file is unconfirmed, create the PR directly:
+If eligible, not in promotion mode, and no flagged file is unconfirmed, create the PR directly:
 
 - Skip the reviewer question, the ticket-key question, both confirmations in Steps 1 and 3, the missing-file stop, and all Step 2 code checks.
 - Title and commit subject: use `<ticket-key>: <short>` only if the branch or user request has a real ticket key. If there is no key, use a short subject with no prefix. Never invent a key. Write the Jira section with `None` if there is no key.
@@ -147,10 +151,10 @@ If any committed file does not match, do not use this path. Use Steps 1–6 for 
 ```bash
 git fetch origin --prune
 BRANCH=$(git branch --show-current)
-if [ -z "$BRANCH" ] || [ "$BRANCH" = "dev" ] || [ "$BRANCH" = "main" ] || [ "$BRANCH" = "master" ]; then echo "STOP: bad branch '$BRANCH'"; exit 1; fi
+if [ -z "$BRANCH" ] || [ "$BRANCH" = "main" ] || [ "$BRANCH" = "master" ]; then echo "STOP: bad branch '$BRANCH'"; exit 1; fi
 gh auth status
 git status --short
-git branch -r --list 'origin/dev' 'origin/main' 'origin/master'
+git branch -r --list 'origin/dev' 'origin/staging' 'origin/main' 'origin/master'
 pr_out=$(gh pr view "$BRANCH" --json number,title,url,state 2>&1) || true   # keep stderr; judge by message
 echo "$pr_out"   # JSON = a PR exists: stop and report its URL. "no pull requests found" = continue. Any other text = stop and report it.
 git diff --cached --name-only      # files already staged; list them in the confirmation
@@ -160,11 +164,14 @@ for f in Dockerfile docker-compose.yml compose.yml compose.yaml composer.json ph
 Set `CONFIRMED_BASE` only after you know the base exists:
 
 ```bash
-CONFIRMED_BASE=dev   # default base, reused by later blocks. If origin/dev is missing, ask the user to choose a base and set CONFIRMED_BASE to that choice.
+# Default base by branch (promotion mode: dev->staging, staging->main).
+if [ "$BRANCH" = "dev" ]; then CONFIRMED_BASE=staging; elif [ "$BRANCH" = "staging" ]; then CONFIRMED_BASE=main; else CONFIRMED_BASE=dev; fi
 if ! git rev-parse --verify "origin/$CONFIRMED_BASE" >/dev/null 2>&1; then
   echo "MISSING_BASE: origin/$CONFIRMED_BASE not found. Ask the user to choose a base, set CONFIRMED_BASE to that choice, verify it exists, then re-run this block before the two git lines below."
   exit 1
 fi
+if [ "$BRANCH" = "dev" ] && [ "$CONFIRMED_BASE" != "staging" ]; then echo "STOP: dev source is allowed only for a promotion PR to staging"; exit 1; fi
+if [ "$BRANCH" = "staging" ] && [ "$CONFIRMED_BASE" != "main" ]; then echo "STOP: staging source is allowed only for a promotion PR to main"; exit 1; fi
 echo "$CONFIRMED_BASE" > /tmp/pr-confirmed-base   # save the choice so later steps survive a restart
 # In Step 5, before use, reload it with no fallback (missing file = stop and re-run Step 1): CONFIRMED_BASE=$(cat /tmp/pr-confirmed-base 2>/dev/null); test -n "$CONFIRMED_BASE" || { echo "STOP: no confirmed base saved. Re-run Step 1."; exit 1; }
 # PowerShell: Set-Content "$env:TEMP\pr-confirmed-base" $CONFIRMED_BASE ; reload with $CONFIRMED_BASE = (Get-Content "$env:TEMP\pr-confirmed-base" -ErrorAction Stop).Trim()
@@ -177,6 +184,7 @@ Rules:
 - If a PR already exists, report its URL and state. Do not create a second PR.
 - If `origin/dev` is missing, ask the user to choose the base. Do not guess. Set `CONFIRMED_BASE` to the chosen base for all later commands.
 - If the right number in the `rev-list` output is not 0, the base has new commits after the branch point. The left number counts commits only in `HEAD`. The right number counts commits only in `origin/$CONFIRMED_BASE`. A non-zero right number means the branch started from an older base. Show it in the confirmation and ask: continue, or rebase by hand first? This skill does not rebase.
+- Promotion mode requires a clean working tree. If promotion mode and `git status --short` is not empty, stop and ask the user to commit or stash the changes before opening the promotion PR.
 - If files are already staged (`git diff --cached --name-only` is not empty), list them in the confirmation. Ask: include them in this PR, or unstage them first? Do not mix them in silently.
 - If the branch has no ticket key (e.g. `kryss/feat/add-repo-hygiene-rules`), ask for it. Never invent one. A ticket key in the branch means a `<PROJECT>-<number>` key anywhere in the name — `SLK-123` is one, and so is `APP-45` or `PROJ-9`: `printf '%s\n' "$BRANCH" | grep -Eoi '[A-Z]{2,}-[0-9]+' | sort -u`. One key: that is the ticket key for the title, body, and Step 5a link. More than one distinct key: ask the user which ticket this PR is for; do not link all of them silently. No key: ask the user, as above, and show the branch-word draft title with the question. Draft title from branch words: drop the leading owner segment, drop one leading feat/fix/chore/docs/refactor/test/hotfix prefix word, turn `-` and `_` into spaces, keep the remaining words as-is.
 - If `Dockerfile`, a Compose file (`docker-compose.yml`, `compose.yml`, or `compose.yaml`), or `composer.json` is missing, Step 2 local checks cannot run. Do not stop. Name the missing files, skip all of Step 2, go to Step 3, and in Step 3 and the PR body write “Local checks skipped: <missing files> absent. No code checks run.” (Skip this only on the fast path above, which already skips Step 2.)
@@ -188,6 +196,8 @@ Show branch, base, ticket key, draft title and body, uncommitted files, the base
 ### 2. Stage first, then run checks before commit
 
 If Step 1 said local checks are skipped (missing `Dockerfile`, Compose file, or `composer.json`): do not run this step. Go to Step 3 and carry the skip note into the PR body.
+
+If promotion mode (`dev`→`staging` or `staging`→`main`): do not run this step. Write in the body: `Promotion PR: no local code checks run. Tests already passed on the source branch via feature PRs.`
 
 Stage the named files first, so the checks test exactly what will be committed. Pint runs with `--test` only. It reports errors; it does not fix files. If the user approves a Pint fix, re-stage the fixed files and run Step 2 again before commit.
 
@@ -296,14 +306,19 @@ Before push, if `origin/<branch>` exists, check behind/ahead. If behind or diver
 ```bash
 set -e
 BRANCH=$(git branch --show-current)
-if [ -z "$BRANCH" ] || [ "$BRANCH" = "dev" ] || [ "$BRANCH" = "main" ] || [ "$BRANCH" = "master" ]; then echo "STOP: bad branch '$BRANCH'"; exit 1; fi
-CONFIRMED_BASE=$(cat /tmp/pr-confirmed-base 2>/dev/null)   # reload the Step 1 choice; shell variables do not survive a restart. No fallback to dev: a missing file means confirm the base again in Step 1.
+if [ -z "$BRANCH" ] || [ "$BRANCH" = "main" ] || [ "$BRANCH" = "master" ]; then echo "STOP: bad branch '$BRANCH'"; exit 1; fi
+CONFIRMED_BASE=$(cat /tmp/pr-confirmed-base 2>/dev/null)   # reload the Step 1 choice; shell variables do not survive a restart. No fallback: a missing file means confirm the base again in Step 1.
 if [ -z "$CONFIRMED_BASE" ]; then echo "STOP: no confirmed base saved (/tmp/pr-confirmed-base missing). Re-run Step 1."; exit 1; fi
 # PowerShell: $CONFIRMED_BASE = (Get-Content "$env:TEMP\pr-confirmed-base" -ErrorAction Stop).Trim() ; if (-not $CONFIRMED_BASE) { Write-Host "STOP: no confirmed base saved. Re-run Step 1."; exit 1 }
 git rev-parse --verify "origin/$CONFIRMED_BASE" >/dev/null || { echo "MISSING_BASE: origin/$CONFIRMED_BASE not found. Stop and re-run Step 1."; exit 1; }
+if [ "$BRANCH" = "dev" ] && [ "$CONFIRMED_BASE" != "staging" ]; then echo "STOP: dev source is allowed only for a promotion PR to staging"; exit 1; fi
+if [ "$BRANCH" = "staging" ] && [ "$CONFIRMED_BASE" != "main" ]; then echo "STOP: staging source is allowed only for a promotion PR to main"; exit 1; fi
 commits=$(git log "origin/$CONFIRMED_BASE..HEAD" --oneline)
 if [ -z "$commits" ]; then echo "STOP: no commits ahead of origin/$CONFIRMED_BASE"; exit 1; fi
 echo "$commits"
+base_counts=$(git rev-list --left-right --count "HEAD...origin/$CONFIRMED_BASE")
+base_left=$(echo "$base_counts" | awk '{print $1}'); base_right=$(echo "$base_counts" | awk '{print $2}')
+if [ "$base_right" -ne 0 ]; then echo "STOP: source is behind origin/$CONFIRMED_BASE (ahead $base_left, behind $base_right). Update the source branch first."; exit 1; fi
 if git rev-parse --verify "origin/$BRANCH" >/dev/null 2>&1; then
   counts=$(git rev-list --left-right --count "HEAD...origin/$BRANCH")
   left=$(echo "$counts" | awk '{print $1}'); right=$(echo "$counts" | awk '{print $2}')
@@ -314,7 +329,9 @@ fi
 git push -u origin HEAD
 ```
 
-Generate the PR body now from the PR body template (fill Summary, Jira only if key, Test plan, Config/secrets, Risk). Write the body to a temp file outside the repo. Linux/macOS: `BODY=$(mktemp)`. Windows PowerShell: `$BODY = Join-Path $env:TEMP ("pr-body-" + [guid]::NewGuid() + ".md")`. Delete the temp body after use.
+Generate the PR body now. Use the feature PR body template when the base is `dev`. Use the Promotion to staging template when the base is `staging`. Use the Promotion to production template when the base is `main`. Fill Summary, Jira only if key (promotion PRs usually have no key), Test plan, Config/secrets, and Risk. Write the body to a temp file outside the repo. Linux/macOS: `BODY=$(mktemp)`. Windows PowerShell: `$BODY = Join-Path $env:TEMP ("pr-body-" + [guid]::NewGuid() + ".md")`. Delete the temp body after use.
+
+Title: feature flow keeps the existing rule. Promotion: `Promote dev to staging` or `Promote staging to main` (no ticket prefix). Promotion PRs use no label unless the user asks.
 
 Title rules (all paths): if there is a real ticket key, use `--title "<ticket-key>: short description"`. If there is no ticket key, use `--title "short description"` with no prefix. Never invent a key. The same rule applies to the commit subject in Step 4.
 
@@ -527,6 +544,59 @@ If there is a real ticket key, write the Jira section with a clickable link. If 
 
 ## Screenshots / Output *(optional)*
 [Delete this section if there are no UI changes or relevant terminal/API logs]
+```
+
+## Promotion PR body templates (SlotLock-specific)
+
+Use these when the base is `staging` or `main`. They replace the feature template above.
+
+### Promotion to staging (base = `staging`)
+
+```markdown
+## Summary
+**Why:** Promote changes already merged to `dev` into `staging` for QA.
+**What:** Commits in `dev` that are not in `staging` yet.
+**Impact:** Staging gets the latest dev changes after merge.
+
+## Changes included
+- [List key commits or PRs being promoted]
+
+## Verification
+- [ ] Feature PR checks passed on `dev`
+- [ ] Staging smoke check after merge (list command or manual step)
+
+## Config, secrets & infra
+- [ ] No new variables or infra changes
+- [ ] Env/secrets already set in `staging` (if needed)
+- [ ] Migration/feature flag noted below (if needed)
+
+## Risk if this breaks
+**[Low | Medium | High]** — [Blast radius, user impact, rollback plan]
+```
+
+### Promotion to production (base = `main`)
+
+```markdown
+## Summary
+**Why:** Promote verified staging changes to `main` (production).
+**What:** Commits in `staging` that are not in `main` yet.
+**Impact:** Production gets the changes after merge and manual approval.
+
+## Changes included
+- [List key commits or PRs being promoted]
+
+## Verification
+- [ ] Staging verification completed
+- [ ] Feature PR checks passed before promotion
+- [ ] Rollback plan confirmed
+
+## Config, secrets & infra
+- [ ] No new variables or infra changes
+- [ ] Env/secrets already set in `prod` (if needed)
+- [ ] Migration/feature flag noted below (if needed)
+
+## Risk if this breaks
+**[Low | Medium | High]** — [Blast radius, user impact, rollback plan]
 ```
 
 ## PR body notes (SlotLock-specific)
