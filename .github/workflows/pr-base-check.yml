@@ -14,6 +14,12 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      - name: Check out PR head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
       - name: Validate PR base/head pairing
         env:
           BASE: ${{ github.event.pull_request.base.ref }}
@@ -40,6 +46,17 @@ jobs:
             fi
             if [ "$STACK_BASE" = "staging" ]; then
               [ "$HEAD" = "dev" ] || fail "Stacked PRs targeting staging are only allowed for dev->staging promotion."
+            fi
+          fi
+
+          # Promotion must not run when the source branch is behind its target.
+          is_promotion=false
+          if [ "$BASE" = "main" ] && [ "$HEAD" = "staging" ]; then is_promotion=true; fi
+          if [ "$BASE" = "staging" ] && [ "$HEAD" = "dev" ]; then is_promotion=true; fi
+          if [ "$is_promotion" = "true" ]; then
+            git fetch origin "$BASE"
+            if ! git merge-base --is-ancestor "origin/$BASE" HEAD; then
+              fail "Promotion blocked: $HEAD is behind $BASE (target has commits not in source). Update $HEAD from $BASE first."
             fi
           fi
 
