@@ -42,8 +42,18 @@ Out of scope for the MVP: online payments, customer accounts, recurring bookings
 - Docker and Docker Compose
 - Git
 - Infisical CLI (for secrets), or a local `.env` copied from `.env.example`
+- An Infisical invite with `dev` access for Option A (ask a team lead). No invite is needed for Option B.
 
 ### Run locally
+
+```bash
+git clone <repo-url>
+cd slotlock
+git checkout dev
+pre-commit install   # once per clone: blocks commits that contain secrets (Gitleaks v8.30.1)
+```
+
+Then run `./scripts/preflight.sh`. It checks tools, confirms no secret file is tracked, and confirms `.env` is ignored. `warn` lines before Phase 2 (no Compose file yet) are expected. A `fail` line tells you what to fix.
 
 > **Note:** Sprint 0 has not added the Compose file yet. The commands below are the target commands. Use them once the Compose file exists. Do not treat them as tested until Sprint 0 adds the file.
 
@@ -52,13 +62,15 @@ Infisical is the main way to inject secrets. The local `.env` file is only a fal
 **Option A: Infisical (preferred)**
 
 ```bash
-git clone <repo-url>
-cd slotlock
 infisical login
 infisical init                      # run once; select the SlotLock project
-infisical secrets --env=dev         # check: you can read the dev secrets
+infisical secrets --env=dev         # check: you can read the dev secrets. If login fails, ask a lead for a `dev` invite first.
 infisical run --env=dev -- docker compose up -d
 ```
+
+Use one secret path per run. With Option A, run *every* `docker compose` command as `infisical run --env=dev -- docker compose ...` (for example `ps`, `logs`, `exec`). With Option B, run plain `docker compose ...`. Do not mix the two in one session. See `docs/configuration.md` for why.
+
+> **Preflight (both options):** `./scripts/preflight.sh` checks tools and confirms `git status` shows no secret file. It cannot start containers. Container checks wait for the Phase 2 Compose file.
 
 **Option B: local `.env` file**
 
@@ -81,6 +93,9 @@ Infisical sets secrets for the command on your machine. It does not set secrets 
 Use these commands once the Compose file exists:
 
 ```bash
+# Check tools, Compose v2, Docker daemon and ports (run before starting the stack)
+./scripts/preflight.sh
+
 # Start and stop the stack
 docker compose up -d
 docker compose ps
@@ -127,8 +142,8 @@ The suite includes **concurrency tests** that fire parallel booking requests at 
 
 ## Project documentation
 
-- [Project plan](docs/project-plan.md): scope, architecture, backlog, delivery plan, risks
-- [Architecture Decision Records](docs/adr/): why key decisions were made
+- Project plan: scope, architecture, backlog, delivery plan, risks (planned; not in this repo yet)
+- Architecture Decision Records: why key decisions were made (planned; not in this repo yet)
 
 ## How double-booking is prevented
 
@@ -139,16 +154,17 @@ Bookings are stored as `[start, end)` UTC intervals. Creating a booking runs in 
 - Tickets live in Jira. Branch names: `SLK-123-short-description`
 - PR titles include the ticket key
 - Every PR runs code style (Pint), static analysis (Larastan), tests against a MongoDB replica set, and a Docker build
-- Merge to `develop` deploys to staging; merge to `main` deploys to production after manual approval
+- Merge to `dev` deploys to staging; merge to `main` deploys to production after manual approval
 - Definition of Done: acceptance criteria met, tests passing, reviewed, deployed to staging
 
 ## Configuration and secrets
 
 - Secrets are managed in Infisical (`dev`, `staging`, `prod`) and synced to Render.
-- Edit secrets only in Infisical; the sync is one-way, so changes made directly in Render are not reflected back.
+- Edit secrets only in Infisical; the sync is one-way (Infisical to Render), so changes made directly in Render are not reflected back and will be lost.
+- **New variable rule:** in the same PR, add the name to `.env.example` *and* add the value in Infisical in **all three** environments (`dev`, `staging`, `prod`).
 - After a secret changes in Infisical, recreate the local containers with `infisical run --env=dev -- docker compose up -d --force-recreate` (once the Compose file exists). A running container does not get the new secret.
 - Never commit real secrets. `.env.example` lists the variable names only.
-- A pre-commit hook blocks commits with secrets. It uses Gitleaks `v8.30.1`. Run `pre-commit install` once after you clone the repo. CI runs the same scan on each pull request and on pushes to `develop` and `main`. See `.github/workflows/secrets.yml`.
+- A pre-commit hook blocks commits with secrets. It uses Gitleaks `v8.30.1`. Run `pre-commit install` once after you clone the repo. CI runs the same scan on each pull request and on pushes to `dev` and `main`. See `.github/workflows/secrets.yml`.
 - `.infisical.json` (created by `infisical init`) is per-developer local config and is **not committed**. After `infisical login`, run `infisical init` once to select the SlotLock project locally; see `SETUP.md` / `ONBOARDING.md` for the full flow.
 
 ### If a secret is committed by mistake
@@ -164,11 +180,11 @@ Do these steps in this order:
 
 ## Contributing
 
-1. Pick a ticket and create a branch from `develop`
+1. Pick a ticket and create a branch from `dev`
 2. Write tests alongside the change
 3. Open a PR with the ticket key in the title
 4. Get one review and a green pipeline before merging
 
 ## License
 
-To be decided. Until a license is added, all rights are reserved.
+MIT. See [LICENSE](LICENSE).

@@ -17,7 +17,7 @@
 
 SlotLock is **Pre-MVP**. Planning is complete, but the Docker setup, Laravel app, and tests described in the README are Sprint 0 deliverables. Throughout this guide:
 
-- **[EXISTS]** means it is in the repo or documented today (README, `.env.example`, `docs/project-plan.md`, `docs/adr/`).
+- **[EXISTS]** means it is in the repo or documented today (README, `.env.example`). Project plan and ADR docs are planned but not in this repo yet.
 - **[SPRINT 0]** means you will build, configure, and document it. Commands marked this way are the *proposed* shape, not verified against the repo. Replace them with the real ones as you build, and update the README as part of that work (the README explicitly requires this).
 
 > **Core rule of the project:** a space can never be double-booked. Bookings are `[start, end)` UTC intervals, and creation runs in a database transaction that serializes concurrent requests per space. Every design choice below protects that guarantee.
@@ -76,15 +76,15 @@ The Infisical CLI is optional only if you use the `.env.example` fallback in 1.3
 ```bash
 git clone <repo-url>
 cd slotlock
-git checkout develop
+git checkout dev
 pre-commit install   # once per clone: blocks commits that contain secrets (Gitleaks v8.30.1)
 ```
 
 Read these before writing code:
 
 1. `README.md`
-2. `docs/project-plan.md` (scope, architecture, backlog, risks)
-3. `docs/adr/` (especially ADR-008, which is still a draft until the spike finishes)
+2. Project plan (scope, architecture, backlog, risks) — planned, not in this repo yet
+3. ADRs (especially ADR-008, still a draft until the spike finishes) — planned, not in this repo yet
 
 ### 1.3 Configure environment variables
 
@@ -401,7 +401,7 @@ done
 
 ### 4.1 Decisions to settle before coding
 
-These product and design choices change the lock design and the data model. Check `docs/project-plan.md` first. Anything still undecided gets settled with the team and recorded in ADR-008.
+These product and design choices change the lock design and the data model. Check the project plan first (planned, not in this repo yet). Anything still undecided gets settled with the team and recorded in ADR-008.
 
 1. **Do pending bookings hold the slot?** If yes, unapproved requests block other customers. If no, two pending requests can overlap and approval must re-check.
 2. **What interval does a daily booking occupy?** For example the space's opening hours on that local date, or local midnight to midnight, converted to UTC.
@@ -530,7 +530,7 @@ Whichever you choose, the database transaction must be the final authority.
 
 **Exit criteria and ADR-008**
 
-- [ ] Finalize `docs/adr/ADR-008` with: context, options considered, the chosen approach, the evidence (test counts, latency, failure modes), consequences, and known limits.
+- [ ] Finalize ADR-008 with: context, options considered, the chosen approach, the evidence (test counts, latency, failure modes), consequences, and known limits. (ADR folder is planned, not in this repo yet.)
 - [ ] Update the README section "How double-booking is prevented" so it no longer says the design is pending.
 - [ ] Ensure the concurrency suite runs in CI against a MongoDB replica set.
 - [ ] Get the ADR reviewed before building MVP booking features on top of it.
@@ -567,9 +567,9 @@ The pipeline is a Sprint 0 deliverable. This is a starting point, not a finished
 name: ci
 on:
   pull_request:
-    branches: [develop, main]
+    branches: [dev, main]
   push:
-    branches: [develop, main]
+    branches: [dev, main]
 
 jobs:
   checks:
@@ -607,11 +607,11 @@ jobs:
 1. Choose a ticket from the current sprint in Jira (`SLK-XXX`). Assign it to yourself and move it to *In Progress*.
 2. Read the acceptance criteria. If anything is unclear, ask before coding.
 
-### 5.2 Branch from `develop`
+### 5.2 Branch from `dev`
 
 ```bash
-git checkout develop
-git pull origin develop
+git checkout dev
+git pull origin dev
 git checkout -b SLK-123-short-description
 ```
 
@@ -651,7 +651,7 @@ git push -u origin SLK-123-short-description
 
 The README only requires the ticket key in the branch name and the PR title. The `SLK-123: ...` commit message format is a suggested convention, not a stated rule.
 
-Open the PR **into `develop`**, with the ticket key in the title, for example `SLK-123: Add availability calendar query`. Include what changed, how you tested it, and any config or secret changes (and confirm Infisical was updated).
+Open the PR **into `dev`**, with the ticket key in the title, for example `SLK-123: Add availability calendar query`. Include what changed, how you tested it, and any config or secret changes (and confirm Infisical was updated).
 
 ### 5.6 Pass CI and review
 
@@ -670,14 +670,14 @@ You need one review and a green pipeline before merging.
 
 | Branch | Deploys to | Gate |
 | --- | --- | --- |
-| `develop` | Staging (Render) | Merge after green CI and review |
+| `dev` | Staging (Render) | Merge after green CI and review |
 | `main` | Production (Render) | **Manual approval** after merge |
 
 Typical flow:
 
-1. Your PR merges to `develop`, which auto-deploys to staging.
+1. Your PR merges to `dev`, which auto-deploys to staging.
 2. Verify your change on staging using the staging environment's secrets.
-3. Promote `develop` to `main` via a PR. Production deploys after manual approval.
+3. Promote `dev` to `main` via a PR. Production deploys after manual approval.
 
 > **Definition of Done:** acceptance criteria met, tests passing, reviewed, and **deployed to staging**. A merged PR that has not been verified on staging is not done.
 
@@ -695,7 +695,8 @@ Reusable agent skills live in `.agents/skills/<name>/SKILL.md`. When a request m
 
 | Skill | Path | What it does | Trigger |
 | --- | --- | --- | --- |
-| `create-pr` | `.agents/skills/create-pr/SKILL.md` | Creates a GitHub pull request for the current branch with the `gh` CLI: runs Pint/Larastan/tests/Docker build (normal path), pushes, opens the PR into `develop` (title has the Jira ticket key when the branch has one; docs/ignore-only changes go direct), and reports CI status. Never merges, never pushes to `main` directly. | "create a PR", "open a PR", "raise a PR" |
+| `create-pr` | `.agents/skills/create-pr/SKILL.md` | Creates a GitHub pull request for the current branch with the `gh` CLI: runs Pint/Larastan/tests/Docker build (normal path), pushes, opens the PR into `dev` (title has the Jira ticket key when the branch has one; docs/ignore-only changes go direct), and reports CI status. Never merges, never pushes to `main` directly. | "create a PR", "open a PR", "raise a PR" |
+| `auto-commit` | `.agents/skills/auto-commit/SKILL.md` | Commits the current working-tree changes with a concise message when a task is finished. | "commit", "done", "wrap up", "save progress" |
 
 **Prerequisite:** `gh auth login` once (needs `repo` scope), with `git` installed. See `SETUP.md` for tooling versions.
 
