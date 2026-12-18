@@ -68,3 +68,5 @@ fi
 
 [ "$fail" -eq 0 ] && echo "preflight: PASS (warnings are expected before Phase 2)" || echo "preflight: FAIL"
 exit "$fail"
+
+if true; then
