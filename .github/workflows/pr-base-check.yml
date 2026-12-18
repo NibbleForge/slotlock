@@ -1,0 +1,58 @@
+name: PR base check
+
+on:
+  pull_request:
+    branches: [dev, staging, main]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+jobs:
+  validate-base:
+    name: Validate PR base branch
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Validate PR base/head pairing
+        env:
+          BASE: ${{ github.event.pull_request.base.ref }}
+          HEAD: ${{ github.event.pull_request.head.ref }}
+          STACK_BASE: ${{ github.event.pull_request.stack.base.ref }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          echo "base=$BASE head=$HEAD stack_base=${STACK_BASE:-<none>}"
+
+          fail() { echo "::error::$1"; exit 1; }
+
+          # Promotion gates: main only from staging, staging only from dev.
+          if [ "$BASE" = "main" ]; then
+            [ "$HEAD" = "staging" ] || fail "PRs to main must come from staging (promotion to production). Got head='$HEAD'."
+          fi
+          if [ "$BASE" = "staging" ]; then
+            [ "$HEAD" = "dev" ] || fail "PRs to staging must come from dev (promotion to staging). Got head='$HEAD'."
+          fi
+
+          # Stacked PRs must not bypass the promotion flow.
+          if [ -n "${STACK_BASE:-}" ]; then
+            if [ "$STACK_BASE" = "main" ]; then
+              [ "$HEAD" = "staging" ] || fail "Stacked PRs targeting main are only allowed for staging->main promotion. Use --base dev for feature stacks."
+            fi
+            if [ "$STACK_BASE" = "staging" ]; then
+              [ "$HEAD" = "dev" ] || fail "Stacked PRs targeting staging are only allowed for dev->staging promotion."
+            fi
+          fi
+
+          # Promotion must not run when the source branch is behind its target.
+          is_promotion=false
+          if [ "$BASE" = "main" ] && [ "$HEAD" = "staging" ]; then is_promotion=true; fi
+          if [ "$BASE" = "staging" ] && [ "$HEAD" = "dev" ]; then is_promotion=true; fi
+          if [ "$is_promotion" = "true" ]; then
+            behind=$(gh api "repos/${GITHUB_REPOSITORY}/compare/${BASE}...${HEAD}" --jq '.behind_by')
+            if [ "$behind" -gt 0 ]; then
+              fail "Promotion blocked: $HEAD is behind $BASE ($behind commit(s) in $BASE not in $HEAD). Update $HEAD from $BASE first."
+            fi
+          fi
+
+          echo "OK: base/head pairing allowed."
