@@ -1,0 +1,35 @@
+name: Promotion PR metadata
+
+on:
+  pull_request:
+    types: [opened, reopened]
+    branches: [staging, main]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  assign-and-label:
+    name: Assign and label promotion PR
+    runs-on: ubuntu-latest
+    steps:
+      - name: Detect promotion and apply metadata
+        env:
+          BASE: ${{ github.event.pull_request.base.ref }}
+          HEAD: ${{ github.event.pull_request.head.ref }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          is_promotion=false
+          env_label=""
+          if [ "$BASE" = "staging" ] && [ "$HEAD" = "dev" ]; then is_promotion=true; env_label="Staging"; fi
+          if [ "$BASE" = "main" ] && [ "$HEAD" = "staging" ]; then is_promotion=true; env_label="Production"; fi
+          if [ "$is_promotion" != "true" ]; then
+            echo "Not a promotion PR; skipping."
+            exit 0
+          fi
+          echo "Promotion PR detected: $HEAD -> $BASE"
+          gh pr edit "$PR" --add-assignee "$AUTHOR" --add-label "Promotion,$env_label"
+          echo "Assigned to $AUTHOR and labeled Promotion,$env_label."

@@ -331,7 +331,7 @@ git push -u origin HEAD
 
 Generate the PR body now. Use the feature PR body template when the base is `dev`. Use the Promotion to staging template when the base is `staging`. Use the Promotion to production template when the base is `main`. Fill Summary, Jira only if key (promotion PRs usually have no key), Test plan, Config/secrets, and Risk. Write the body to a temp file outside the repo. Linux/macOS: `BODY=$(mktemp)`. Windows PowerShell: `$BODY = Join-Path $env:TEMP ("pr-body-" + [guid]::NewGuid() + ".md")`. Delete the temp body after use.
 
-Title: feature flow keeps the existing rule. Promotion: `Promote dev to staging` or `Promote staging to main` (no ticket prefix). Promotion PRs use no label unless the user asks.
+Title: feature flow keeps the existing rule. Promotion: `Promote dev to staging` or `Promote staging to main` (no ticket prefix). Promotion PRs assign to the authenticated user; the `Promotion PR metadata` workflow adds `Promotion` plus `Staging`/`Production` labels automatically. Do not add extra labels unless the user asks.
 
 Title rules (all paths): if there is a real ticket key, use `--title "<ticket-key>: short description"`. If there is no ticket key, use `--title "short description"` with no prefix. Never invent a key. The same rule applies to the commit subject in Step 4.
 
