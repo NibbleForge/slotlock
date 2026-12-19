@@ -144,6 +144,7 @@ The suite includes **concurrency tests** that fire parallel booking requests at 
 
 - Project plan: scope, architecture, backlog, delivery plan, risks (planned; not in this repo yet)
 - Architecture Decision Records: why key decisions were made (planned; not in this repo yet)
+- Status (SLK-25): the project plan and ADRs are not in this repo and could not be located. ADR-008 will be written by the lead architect before the booking-lock spike starts.
 - Git hooks (Husky): setup, hooks, and troubleshooting — see [docs/husky.md](docs/husky.md)
 
 ## How double-booking is prevented
