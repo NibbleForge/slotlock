@@ -157,6 +157,7 @@ Bookings are stored as `[start, end)` UTC intervals. Creating a booking runs in 
 - PR titles include the ticket key
 - Every PR runs code style (Pint), static analysis (Larastan), tests against a MongoDB replica set, and a Docker build
 - Merge to `dev` deploys to staging; merge to `main` deploys to production after manual approval
+- Integration branch: `dev` (canonical).
 - Definition of Done: acceptance criteria met, tests passing, reviewed, deployed to staging
 
 ## Configuration and secrets
