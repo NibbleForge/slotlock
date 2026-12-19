@@ -91,6 +91,8 @@ Read these before writing code:
 2. Project plan (scope, architecture, backlog, risks) — planned, not in this repo yet
 3. ADRs (especially ADR-008, still a draft until the spike finishes) — planned, not in this repo yet
 
+> Status (SLK-25): the project plan and ADRs are not in this repo and could not be located. ADR-008 will be written by the lead architect before the booking-lock spike starts.
+
 ### 1.3 Configure environment variables
 
 **Option A: Infisical (preferred).** Ask the team lead to add you to the Infisical project with access to the `dev` environment.
