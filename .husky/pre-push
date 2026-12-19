@@ -10,7 +10,7 @@ if [ "${#branch}" -gt 175 ]; then
   exit 1
 fi
 
-if ! printf '%s' "$branch" | grep -Eq '^[a-z0-9._-]+/[a-z0-9._-]+/[a-z0-9._-]+$'; then
+if ! printf '%s' "$branch" | grep -Eq '^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$'; then
   echo "branch name must match: <name>/<type-or-ticket>/<short-desc> (examples: kryss/SLK-123/add-login, kryss/feat/add-login)" >&2
   echo "current branch: $branch" >&2
   exit 1
