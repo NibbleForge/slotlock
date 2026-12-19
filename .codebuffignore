@@ -1,0 +1,30 @@
+# Environment & Secret Files
+.env
+.env.*
+!.env.example
+secrets.*
+*secret*
+*credential*
+
+# Keys & Certificates
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+id_rsa*
+id_ed25519*
+
+# Cloud & Service Account Credentials
+service-account*.json
+firebase-adminsdk*.json
+gcloud-credentials.json
+.aws/
+.ssh/
+
+# Local Configs & Databases
+config/local.*
+*.sqlite
+*.sqlite3
+*.db
