@@ -386,7 +386,7 @@ echo "PR URL: $PR_URL"
 Then do both of these on the same ticket:
 
 1. **Link the branch URL** as a remote link on `$TICKET_KEY` (title `Branch: $BRANCH`).
-2. **Send the PR link to the ticket.** Post the PR URL as a new remote link on `$TICKET_KEY` with title `PR: #$PR_NUMBER` (preferred), or as a comment on `$TICKET_KEY` that contains the PR URL. When you post as a comment, do not overwrite or repeat an existing PR comment for the same PR number on that ticket.
+2. **Send the PR link and a one-line description to the ticket.** Post the PR URL plus a short description below it on `$TICKET_KEY`. Preferred format: a comment with the PR URL on its own line and the short description on the next line. If the comment path is not available, add it as a remote link with title `PR: #$PR_NUMBER`, and put the short description in that remote link's title after a dash (for example `PR: #$PR_NUMBER — short description`). When you post as a comment, do not overwrite or repeat an existing PR comment for the same PR number on that ticket. The short description comes from the PR title subject (the part after the ticket key and colon), lowercased and trimmed; if there is no ticket key in the title, use the full PR title subject. Keep the description to one line.
 
 Use one of these paths for each of the two actions above (first one that applies). For each action, try the Jira tool path first, then the REST API fallback, then the no-credentials path.
 
@@ -424,8 +424,19 @@ curl -sS -f -X POST \
   -u "$JIRA_EMAIL:$JIRA_API_TOKEN" \
   --data "{\"object\":{\"url\":\"$BRANCH_URL\",\"title\":\"Branch: $BRANCH\"}}" \
   "$JIRA_BASE_URL/rest/api/3/issue/$TICKET_KEY/remotelink"
-# 2b. Send the PR link to the ticket. Prefer a comment if the /issue/{issueIdOrKey}/comment endpoint exists.
-COMMENT_TEXT="PR: $PR_URL (#$PR_NUMBER)"
+# 2b. Send the PR link and a one-line description to the ticket. Prefer a comment if the /issue/{issueIdOrKey}/comment endpoint exists.
+# Get the short description from the PR title: strip ticket-key prefix, trim, lowercase.
+PR_TITLE=$(gh pr view "$BRANCH" --json title -q .title 2>/dev/null) || true
+if [ -n "$PR_TITLE" ]; then
+  PR_DESC=$(printf '%s\n' "$PR_TITLE" | sed -E 's#^[A-Z]{2,}-[0-9]+:\s*##; s#^[A-Z]{2,}-[0-9]+##' | awk '{$1=$1;print}' | tr '[:upper:]' '[:lower:]' | sed -E 's#^[[:space:]]+##; s#[[:space:]]+$##')
+  if [ -z "$PR_DESC" ]; then
+    PR_DESC=$(printf '%s\n' "$PR_TITLE" | awk '{$1=$1;print}' | tr '[:upper:]' '[:lower:]' | sed -E 's#^[[:space:]]+##; s#[[:space:]]+$##')
+  fi
+else
+  PR_DESC=""
+fi
+COMMENT_LINE1="PR: $PR_URL (#$PR_NUMBER)"
+COMMENT_TEXT="${COMMENT_LINE1}${PR_DESC:+\n}${PR_DESC}"
 # Jira Cloud REST API v3 requires the comment body to be an Atlassian Document Format (ADF) object; a plain string is rejected.
 # Try to avoid duplicate PR comments: fetch recent comments first.
 EXISTING=$(curl -sS -f -u "$JIRA_EMAIL:$JIRA_API_TOKEN" "$JIRA_BASE_URL/rest/api/3/issue/$TICKET_KEY/comment?maxResults=50" 2>/dev/null) || true
@@ -441,7 +452,7 @@ else
     curl -sS -f -X POST \
       -H "Content-Type: application/json" \
       -u "$JIRA_EMAIL:$JIRA_API_TOKEN" \
-      --data "{\"object\":{\"url\":\"$PR_URL\",\"title\":\"PR: #$PR_NUMBER\"}}" \
+      --data "{\"object\":{\"url\":\"$PR_URL\",\"title\":\"PR: #$PR_NUMBER${PR_DESC:+ — }${PR_DESC}\"}}" \
       "$JIRA_BASE_URL/rest/api/3/issue/$TICKET_KEY/remotelink" || true
   }
 fi
