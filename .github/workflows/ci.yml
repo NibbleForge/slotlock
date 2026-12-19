@@ -97,3 +97,10 @@ jobs:
 
       - name: Check commit message format
         run: 'echo "chore: test (1 files)" | npx commitlint --config commitlint.config.js'
+
+      - name: Smoke-test Jira branch-link script
+        run: node --test tests/jira-branch-link.test.js
+        env:
+          JIRA_BASE_URL: https://jira.example.com
+          JIRA_EMAIL: test@example.com
+          JIRA_API_TOKEN: test-token
