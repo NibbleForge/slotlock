@@ -64,6 +64,7 @@ async function linkBranch(branch, options) {
   const fetchImpl = options.fetch || globalThis.fetch;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 5000);
+  if (typeof timer.unref === 'function') timer.unref();
   try {
     const res = await fetchImpl(url, {
       method: 'POST',
