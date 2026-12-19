@@ -2,8 +2,6 @@
 
 const { execFileSync } = require('node:child_process');
 
-const SKIPPED = new Set(['dev', 'main']);
-
 function ownerRepoFromRemote(remoteUrl) {
   const m = String(remoteUrl || '').trim().match(/github\.com[:/]([^/]+)\/([^/]+?)(?:\.git)?$/);
   if (!m) throw new Error('unable to parse owner/repo from remote URL');
