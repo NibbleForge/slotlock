@@ -53,7 +53,7 @@ git checkout dev
 pre-commit install   # once per clone: blocks commits that contain secrets (Gitleaks v8.30.1)
 ```
 
-Then run `./scripts/preflight.sh`. It checks tools, confirms no secret file is tracked, and confirms `.env` is ignored. `warn` lines before Phase 2 (no Compose file yet) are expected. A `fail` line tells you what to fix.
+Then run `./scripts/preflight.sh`. It checks tools, the Docker daemon, local TCP ports 27017, 6379 and 8025, confirms no secret file is tracked, and confirms `.env` is ignored. `warn` lines before Phase 2 (no Compose file yet) are expected. A `fail` line tells you what to fix.
 
 > **Note:** Sprint 0 has not added the Compose file yet. The commands below are the target commands. Use them once the Compose file exists. Do not treat them as tested until Sprint 0 adds the file.
 
@@ -64,13 +64,13 @@ Infisical is the main way to inject secrets. The local `.env` file is only a fal
 ```bash
 infisical login
 infisical init                      # run once; select the SlotLock project
-infisical secrets --env=dev         # check: you can read the dev secrets. If login fails, ask a lead for a `dev` invite first.
+# Verify required dev variables without printing them (see docs/configuration.md).
 infisical run --env=dev -- docker compose up -d
 ```
 
 Use one secret path per run. With Option A, run *every* `docker compose` command as `infisical run --env=dev -- docker compose ...` (for example `ps`, `logs`, `exec`). With Option B, run plain `docker compose ...`. Do not mix the two in one session. See `docs/configuration.md` for why.
 
-> **Preflight (both options):** `./scripts/preflight.sh` checks tools and confirms `git status` shows no secret file. It cannot start containers. Container checks wait for the Phase 2 Compose file.
+> **Preflight (both options):** `./scripts/preflight.sh` checks tools and confirms `git status` shows no secret file. It also checks the local Docker daemon and required host ports; running Compose containers from this checkout do not count as conflicts. Run from the repository root with Docker started. On Linux/WSL, use `ss` (iproute2); on macOS, use `lsof`. It does not start containers.
 
 **Option B: local `.env` file**
 
@@ -82,7 +82,7 @@ chmod 600 .env                      # Linux/macOS: only you can read it (Windows
 docker compose up -d
 ```
 
-Fill in local-safe values in `.env`. Inside Docker, use the Compose service names as hosts: `MONGODB_URI=mongodb://mongo:27017/slotlock?replicaSet=rs0`, `REDIS_HOST=redis` with `REDIS_PORT=6379`, `CACHE_STORE=redis`, `QUEUE_CONNECTION=redis`, and `MAIL_HOST=mailpit` with `MAIL_MAILER=smtp` and `MAIL_PORT=1025`. These names resolve only inside the Compose network. If you run PHP or Artisan directly on your host machine, use `127.0.0.1` instead of the service names. Never paste a production or staging URI, an Infisical token, or a real API key into `.env.example` or documentation. Do not commit `.env`. Do not use a plain `cp .env.example .env` command. A plain `cp` command overwrites your local changes without warning. It can also delete keys you generated in later steps. You can also use `cp -n .env.example .env`. The `-n` option means do not overwrite an existing file. The guard works the same in POSIX shells (the standard shell type on Linux, including Fedora, and on macOS). See [Local setup without Infisical](docs/local-setup.md).
+Fill in local-safe values in `.env`. Inside Docker, use the Compose service names as hosts: `MONGODB_URI=mongodb://mongo:27017/slotlock?replicaSet=rs0`, `REDIS_HOST=redis` with `REDIS_PORT=6379`, `CACHE_STORE=redis`, `QUEUE_CONNECTION=redis`, `SESSION_DRIVER=redis`, and `MAIL_HOST=mailpit` with `MAIL_MAILER=smtp` and `MAIL_PORT=1025`. These names resolve only inside the Compose network. If you run PHP or Artisan directly on your host machine, use `127.0.0.1` instead of the service names and add `directConnection=true` to the MongoDB replica-set URI (see the local setup guide). Never paste a production or staging URI, an Infisical token, or a real API key into `.env.example` or documentation. Do not commit `.env`. Do not use a plain `cp .env.example .env` command. A plain `cp` command overwrites your local changes without warning. It can also delete keys you generated in later steps. You can also use `cp -n .env.example .env`. The `-n` option means do not overwrite an existing file. The guard works the same in POSIX shells (the standard shell type on Linux, including Fedora, and on macOS). See [Local setup without Infisical](docs/local-setup.md).
 
 The local compose setup runs the app, MongoDB as a **single-node replica set** (required for transactions), Redis, and Mailpit.
 

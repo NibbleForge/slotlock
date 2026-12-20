@@ -56,6 +56,7 @@ REDIS_HOST=redis
 REDIS_PORT=6379
 CACHE_STORE=redis
 QUEUE_CONNECTION=redis
+SESSION_DRIVER=redis
 
 # Local Mail Catcher (Mailpit)
 MAIL_MAILER=smtp
@@ -68,10 +69,12 @@ Service hostname note: `mongo`, `redis`, and `mailpit` resolve inside the Docker
 If you run PHP or Artisan directly on your host machine, do not use the service names. Use `127.0.0.1` instead. `127.0.0.1` means your own machine:
 
 ```dotenv
-MONGODB_URI=mongodb://127.0.0.1:27017/slotlock?replicaSet=rs0
+MONGODB_URI=mongodb://127.0.0.1:27017/slotlock?replicaSet=rs0&directConnection=true
 REDIS_HOST=127.0.0.1
 MAIL_HOST=127.0.0.1
 ```
+
+The replica set advertises `mongo:27017`, which does not resolve on the host. `directConnection=true` keeps the host client connected to the published single-node replica set without attempting discovery of the container hostname. Keep this option out of the container URI and do not use it for multi-node production deployments.
 
 Keep `REDIS_PORT=6379` and `MAIL_PORT=1025`. This works only if the Compose file maps those ports to your host machine. Confirm the port mapping in the Compose file once Sprint 0 adds it.
 
@@ -128,7 +131,7 @@ When you get Infisical access, use the main path again:
 ```bash
 infisical login
 infisical init                      # once; select the SlotLock project
-infisical secrets --env=dev         # check: you can read the dev secrets
+# Run the non-printing dev verification in docs/configuration.md first.
 infisical run --env=dev -- docker compose up -d --force-recreate
 ```
 
