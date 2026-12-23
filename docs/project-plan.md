@@ -99,7 +99,7 @@ Every feature must have a Jira ticket with testable acceptance criteria and rele
 
 | Area                    | Approved technology / direction                                                                    |
 | ----------------------- | -------------------------------------------------------------------------------------------------- |
-| Application framework   | Laravel (version selected during application initialization)                                       |
+| Application framework   | Laravel 13 on PHP 8.4                                                                              |
 | Frontend                | Blade + Alpine.js                                                                                  |
 | Styling                 | Tailwind CSS                                                                                       |
 | Asset pipeline          | Laravel-compatible Vite setup, confirmed at initialization                                         |
@@ -114,10 +114,10 @@ Every feature must have a Jira ticket with testable acceptance criteria and rele
 | Test runner             | Pest, backed by PHPUnit                                                                            |
 | PHP quality             | Laravel Pint and Larastan                                                                          |
 | Git hooks               | Husky v9, Commitlint and pre-commit/Gitleaks                                                       |
-| Node                    | Node 22 and npm for repository hook tooling                                                        |
+| Node                    | Node.js 22 LTS and npm                                                                             |
 | Work tracking           | Jira, SLK project                                                                                  |
 
-The existing `package.json` provides Git hook tooling; it is not evidence that application frontend dependencies are installed. Vue and Inertia are not part of the selected stack. No specific Laravel, PHP, MongoDB major version or frontend package version is asserted until verified.
+The existing `package.json` provides Git hook tooling; it is not evidence that application frontend dependencies are installed. Vue and Inertia are not part of the selected stack. Confirm frontend package versions during application initialization.
 
 ## 4. System Architecture
 
@@ -405,7 +405,7 @@ Prioritize critical invariants, authorization, acceptance criteria, regressions 
 
 ### 12.1 Local environment
 
-Sprint 0 builds the application container, MongoDB single-node replica set, Redis and Mailpit. A separate worker and scheduler should be configured as the application work requires them. Transaction tests require replica-set readiness (PRIMARY). Update actual setup commands, URLs and ports as the stack becomes available. See `docs/configuration.md` and `docs/local-setup.md` for the existing configuration contract.
+SLK-17 provides the local data services using `mongo:8.0.40`, `redis:7.4.12-alpine`, and `axllent/mailpit:v1.31.0`. They publish their ports only on IPv4 loopback and run without authentication for local development. See the [README](../README.md#start-the-local-data-services) for startup, readiness checks, endpoints, and MongoDB volume handling. The Laravel application container is a separate Sprint 0 deliverable. A separate worker and scheduler should be configured as the application work requires them. Transaction tests require replica-set readiness (PRIMARY). Update actual setup commands, URLs and ports as the stack becomes available. See `docs/configuration.md` and `docs/local-setup.md` for the existing configuration contract.
 
 Infisical is the preferred secret source. Local-only `.env` is a fallback; never use real staging/production values in local fallback examples. Preserve existing local files when initializing; never commit `.env` or `.infisical.json`. Use the same secret source for all Compose commands in a session, and recreate containers after secret changes. New environment variable names belong in `.env.example` with corresponding values managed in Infisical dev, staging and prod according to the repository policy. Evaluate newly introduced administrative Jira credentials for least-privilege usage; the name-only template is not proof of provisioning.
 
@@ -462,7 +462,7 @@ This section operationalizes the testing policy in Section 11. It retains the ap
 | Shell syntax / ShellCheck          | Configured                               | Retain                                                                  |
 | Gitleaks                           | Configured                               | Retain                                                                  |
 | Commitlint sample / Node tooling   | Configured                               | Retain and validate hook enforcement                                    |
-| Compose validation                 | Conditional, no Compose file in baseline | Run when stack is present                                               |
+| Compose validation                  | Validates the SLK-17 Compose file        | Keep SLK-15 fixture validation                                          |
 | Pint and Larastan                  | Not yet implemented                      | Required application checks when configured                             |
 | Pest and MongoDB integration tests | Not yet implemented                      | Dedicated replica-set test DB; green application tests                  |
 | Core concurrency tests             | Not yet implemented                      | Required for booking correctness                                        |
@@ -667,7 +667,7 @@ Record the reason and consequences, existing mitigations, owner, authorized deci
 | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | Final concurrency serialization/locking method, backoff and retry tuning                      | Booking-lock spike and reviewed ADR-008                                                                     |
 | Effective-window query/index design, blocked-period edge behavior and schedule representation | Database implementation and spike; preserve approved business rules                                         |
-| Exact Laravel/PHP/package and MongoDB versions                                                | Application initialization and compatibility checks                                                         |
+| Laravel MongoDB integration package version                                                   | Application initialization and compatibility checks                                                         |
 | Exact pending limits and identity matching; verification token implementation                 | Security implementation                                                                                     |
 | Customer retention/anonymization schedule                                                     | Privacy requirement review before launch                                                                    |
 | S3-compatible image storage and transactional email providers                                 | Infrastructure evaluation                                                                                   |
