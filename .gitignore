@@ -2,6 +2,7 @@
 .env
 .env.*
 !.env.example
+!.env.ci
 
 # Per-developer Infisical workspace binding (created by `infisical init`) — not committed.
 .infisical.json
