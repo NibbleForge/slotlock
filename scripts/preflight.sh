@@ -120,7 +120,7 @@ if [ "$docker_ready" -eq 1 ]; then
   project_dir=$(pwd -P)
   if published=$(docker ps --format '{{.Label "com.docker.compose.project.working_dir"}}|{{.Ports}}' 2>/dev/null) &&
      ports=$(listening_ports); then
-    for port in 27017 6379 8025; do
+    for port in 27017 6379 1025 8025; do
       owners=$(printf '%s\n' "$published" | awk -F '|' -v port="$port" -v dir="$project_dir" '
         $2 ~ (":" port "->[^,]+/tcp") {
           if ($1 == dir) print "own"

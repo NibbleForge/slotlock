@@ -2,6 +2,8 @@
 
 This document defines the Phase 1 configuration contract for the Phase 2 Docker Compose setup (ticket SLK-12). It defines which variables the `app` and `worker` services need, where each value comes from, and how Docker Compose reads them.
 
+SLK-17 starts MongoDB, Redis, and Mailpit independently of this application contract. Run `docker compose up -d --wait` for the [local data services](../README.md#start-the-local-data-services). The required interpolation and secret-source rules below apply to the SLK-12 app and worker wiring.
+
 ## Variables
 
 Both `app` and `worker` receive the same explicit allowlist. Values come from Infisical or the local `.env` fallback. Never pass `JIRA_*` variables or the entire host environment into either container.

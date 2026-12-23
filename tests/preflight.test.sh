@@ -47,7 +47,7 @@ check() {
 
 check 0 'preflight: PASS'
 check 1 'Docker daemon unavailable' DAEMON_STATUS=1
-for port in 27017 6379 8025; do
+for port in 27017 6379 1025 8025; do
   check 1 "TCP port $port is already in use" \
     "HOST_LISTENERS=LISTEN 0 128 127.0.0.1:$port 0.0.0.0:*"
   check 1 "TCP port $port is published by another Docker container" \
@@ -56,6 +56,8 @@ for port in 27017 6379 8025; do
     "PUBLISHED_PORTS=$project|0.0.0.0:$port->$port/tcp, [::]:$port->$port/tcp" \
     "HOST_LISTENERS=LISTEN 0 128 0.0.0.0:$port 0.0.0.0:*"
 done
+check 0 'TCP port 1025 is available'
+check 1 'TCP port 1025 is already in use' WINDOWS_PORTS=1025
 check 1 'TCP port 8025 is already in use' WINDOWS_PORTS=8025
 check 0 'TCP port 6379 is available' 'PUBLISHED_PORTS=/other/project|6379/tcp'
 check 0 'TCP port 6379 is available' 'PUBLISHED_PORTS=/other/project|0.0.0.0:16379->6379/tcp'
