@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
-const { ownerRepoFromRemote, hasKey, linkBranch } = require('../scripts/jira-branch-link');
+const { ownerRepoFromRemote, hasKey, linkBranch } = require('../scripts/jira-branch-link.cjs');
 
 function makeFetch(status, body) {
   return async () => ({

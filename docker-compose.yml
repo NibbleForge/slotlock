@@ -61,5 +61,36 @@ services:
       - "127.0.0.1:1025:1025"
       - "127.0.0.1:8025:8025"
 
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment: &slotlock-environment
+      DB_CONNECTION: "${DB_CONNECTION:?DB_CONNECTION is required. Set it in Infisical or .env.}"
+      MONGODB_URI: "${MONGODB_URI:?MONGODB_URI is required. Set it in Infisical or .env.}"
+      MONGODB_DATABASE: "${MONGODB_DATABASE:?MONGODB_DATABASE is required. Set it in Infisical or .env.}"
+      REDIS_HOST: "${REDIS_HOST:?REDIS_HOST is required. Set it in Infisical or .env.}"
+      CACHE_STORE: "${CACHE_STORE:?CACHE_STORE is required. Set it in Infisical or .env.}"
+      QUEUE_CONNECTION: "${QUEUE_CONNECTION:?QUEUE_CONNECTION is required. Set it in Infisical or .env.}"
+      QUEUE_FAILED_DRIVER: "${QUEUE_FAILED_DRIVER:-null}"
+      SESSION_DRIVER: "${SESSION_DRIVER:?SESSION_DRIVER is required. Set it in Infisical or .env.}"
+      APP_NAME: "${APP_NAME:-SlotLock}"
+      APP_ENV: "${APP_ENV:-local}"
+      APP_DEBUG: "${APP_DEBUG:-false}"
+      APP_URL: "${APP_URL:-http://localhost}"
+      APP_KEY: "${APP_KEY:-}"
+      REDIS_PORT: "${REDIS_PORT:-6379}"
+      REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
+      MAIL_MAILER: "${MAIL_MAILER:-smtp}"
+      MAIL_HOST: "${MAIL_HOST:-mailpit}"
+      MAIL_PORT: "${MAIL_PORT:-1025}"
+      MAIL_FROM_ADDRESS: "${MAIL_FROM_ADDRESS:-local@example.test}"
+    depends_on:
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+
 volumes:
   mongo-data:
