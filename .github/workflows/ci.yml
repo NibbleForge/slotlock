@@ -105,11 +105,11 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$EVENT_NAME" = "pull_request" ]; then
-            npx commitlint --config commitlint.config.js --from "$BASE_SHA" --to "$PR_HEAD_SHA"
+            npx commitlint --config commitlint.config.cjs --from "$BASE_SHA" --to "$PR_HEAD_SHA"
           elif [ "$BEFORE_SHA" = "0000000000000000000000000000000000000000" ]; then
-            npx commitlint --config commitlint.config.js --last 1
+            npx commitlint --config commitlint.config.cjs --last 1
           else
-            npx commitlint --config commitlint.config.js --from "$BEFORE_SHA" --to "$PUSH_SHA"
+            npx commitlint --config commitlint.config.cjs --from "$BEFORE_SHA" --to "$PUSH_SHA"
           fi
 
       - name: Smoke-test Jira branch-link script
