@@ -72,7 +72,7 @@ Run `docker compose stop` to stop the containers or `docker compose down` to rem
 
 ### Application setup
 
-PHP 8.4, Laravel 13, and Node.js 22 LTS are the approved versions. Application containers, Artisan commands, and application tests belong to later tickets. The local data services can start without Infisical or an application `.env`. The future application uses the [SLK-15 configuration contract](docs/configuration.md) with Infisical or the [local fallback](docs/local-setup.md). See the [Husky guide](docs/husky.md) for hook setup.
+PHP 8.4, Laravel 13, and Node.js 22 LTS are the approved versions. The application runs with `docker compose up -d --wait` (app service waits on healthy mongo/redis) or `php artisan serve`. Generate `APP_KEY` with `php artisan key:generate --show` and store it in Infisical in all three environments (`dev`, `staging`, `prod`); for local-only use, put it in `.env` (never commit). The app uses the [SLK-15 configuration contract](docs/configuration.md) with Infisical or the [local fallback](docs/local-setup.md). See the [Husky guide](docs/husky.md) for hook setup.
 
 ## Project documentation
 
