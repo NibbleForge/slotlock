@@ -47,7 +47,7 @@ return [
         'mongodb' => [
             'driver' => 'mongodb',
             'dsn' => env('MONGODB_URI'),
-            'database' => env('MONGODB_DATABASE', 'slotlock'),
+            'database' => getenv('MONGODB_DATABASE') ?: env('MONGODB_DATABASE', 'slotlock'),
         ],
 
         'mysql' => [
