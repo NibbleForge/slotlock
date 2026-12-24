@@ -24,3 +24,5 @@ node_modules/
 /public/hot
 /public/storage
 .phpunit.result.cache
+
+/storage/framework/views/
