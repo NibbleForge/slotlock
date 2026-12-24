@@ -17,4 +17,4 @@ if ! printf '%s' "$branch" | grep -Eq '^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/[A-Za-z0
 fi
 
 # Link the branch to its Jira ticket, if the branch has one.
-node "$(git rev-parse --show-toplevel)/scripts/jira-branch-link.js" "$branch" || true
+node "$(git rev-parse --show-toplevel)/scripts/jira-branch-link.cjs" "$branch" || true
