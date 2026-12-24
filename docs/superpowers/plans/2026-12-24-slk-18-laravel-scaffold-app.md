@@ -162,7 +162,7 @@ In `phpunit.xml` `<php><env>` block, set with force="true":
 <env name="CACHE_STORE" value="redis" force="true"/>
 <env name="QUEUE_CONNECTION" value="redis" force="true"/>
 <env name="SESSION_DRIVER" value="redis" force="true"/>
-<env name="APP_KEY" value="base64:UTupztDe+i1czSJvRbhFPfXVs65f+Z3qPcyJ8890130=" force="true"/>
+<env name="APP_KEY" value="" force="true"/>
 ```
 (Use a generated key value for APP_KEY in tests; or rely on phpunit to generate. Prefer a fixed non-secret test key.)
 
