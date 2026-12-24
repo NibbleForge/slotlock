@@ -119,10 +119,28 @@ jobs:
           JIRA_EMAIL: test@example.com
           JIRA_API_TOKEN: test-token
 
+  gitleaks:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Pull gitleaks image
+        run: |
+          for i in 1 2 3; do
+            docker pull ghcr.io/gitleaks/gitleaks:v8.30.1 && break
+            echo "Pull failed, retrying in 10s..."
+            sleep 10
+          done
+      - name: Run gitleaks
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact
+
   ci-status:
     name: CI status
     if: always()
-    needs: [shell, compose, commits]
+    needs: [shell, compose, commits, gitleaks]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -134,7 +152,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Verify all required jobs succeeded
         run: |
-          for result in "${{ needs.shell.result }}" "${{ needs.compose.result }}" "${{ needs.commits.result }}"; do
+          for result in "${{ needs.shell.result }}" "${{ needs.compose.result }}" "${{ needs.commits.result }}" "${{ needs.gitleaks.result }}"; do
             if [ "$result" != "success" ]; then
               echo "::error::A required job did not succeed (result: $result)"
               exit 1
