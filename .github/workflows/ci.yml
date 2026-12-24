@@ -113,7 +113,7 @@ jobs:
           fi
 
       - name: Smoke-test Jira branch-link script
-        run: node --test tests/jira-branch-link.test.js
+        run: node --test tests/jira-branch-link.test.cjs
         env:
           JIRA_BASE_URL: https://jira.example.com
           JIRA_EMAIL: test@example.com
