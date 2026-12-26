@@ -45,9 +45,12 @@ From the repository root:
 
 ```bash
 ./scripts/preflight.sh
+./scripts/kill-ports.sh
 docker compose up -d --wait
 docker compose ps
 ```
+
+On Windows (PowerShell), free the ports first with `./scripts/kill-ports.ps1` (or `node scripts/kill-compose-ports.mjs`) before `docker compose up -d --wait`.
 
 The stack runs three authentication-free services for local development only. All published ports bind to IPv4 loopback.
 

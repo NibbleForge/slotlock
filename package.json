@@ -7,7 +7,9 @@
     "build": "vite build",
     "dev": "vite",
     "prepare": "husky",
-    "test": "docker compose exec -T app php artisan test"
+    "test": "docker compose exec -T app php artisan test",
+    "ports:free": "node scripts/kill-compose-ports.mjs",
+    "docker:up": "npm run ports:free && infisical run --env=dev -- docker compose up -d --wait"
   },
   "devDependencies": {
     "@commitlint/cli": "^19.0.0",
