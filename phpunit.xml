@@ -26,9 +26,9 @@
         <env name="MONGODB_URI" value="mongodb://mongo:27017/slotlock?replicaSet=rs0" force="true"/>
         <env name="MONGODB_DATABASE" value="slotlock_test" force="true"/>
         <env name="REDIS_HOST" value="redis" force="true"/>
-        <env name="CACHE_STORE" value="redis" force="true"/>
-        <env name="QUEUE_CONNECTION" value="redis" force="true"/>
-        <env name="SESSION_DRIVER" value="redis" force="true"/>
+        <env name="CACHE_STORE" value="array" force="true"/>
+        <env name="QUEUE_CONNECTION" value="sync" force="true"/>
+        <env name="SESSION_DRIVER" value="array" force="true"/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
