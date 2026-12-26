@@ -6,7 +6,7 @@ compatibility: "Requires git and authenticated gh CLI (repo scope). Default base
 
 # Create a pull request
 
-Version: 1.20, updated 2026-12-18. If this file has no version line, you read a stale copy: stop and report it.
+Version: 1.21, updated 2026-12-19. If this file has no version line, you read a stale copy: stop and report it.
 
 ## Guardrails
 
@@ -386,7 +386,7 @@ echo "PR URL: $PR_URL"
 Then do both of these on the same ticket:
 
 1. **Link the branch URL** as a remote link on `$TICKET_KEY` (title `Branch: $BRANCH`).
-2. **Send the PR link to the ticket.** Post the PR URL as a new remote link on `$TICKET_KEY` with title `PR: #$PR_NUMBER` (preferred), or as a comment on `$TICKET_KEY` that contains the PR URL. When you post as a comment, do not overwrite or repeat an existing PR comment for the same PR number on that ticket.
+2. **Send the PR link and a one-line description to the ticket.** Post the PR URL plus a short description below it on `$TICKET_KEY`. Preferred format: a comment with the PR URL on its own line and the short description on the next line. If the comment path is not available, add it as a remote link with title `PR: #$PR_NUMBER`, and put the short description in that remote link's title after a dash (for example `PR: #$PR_NUMBER — short description`). When you post as a comment, do not overwrite or repeat an existing PR comment for the same PR number on that ticket. The short description comes from the PR title subject (the part after the ticket key and colon), lowercased and trimmed; if there is no ticket key in the title, use the full PR title subject. Keep the description to one line.
 
 Use one of these paths for each of the two actions above (first one that applies). For each action, try the Jira tool path first, then the REST API fallback, then the no-credentials path.
 
@@ -399,23 +399,44 @@ Use the `atlassian` server for both actions.
    - If the `atlassian` server is not connected, or a call fails because you are not signed in (401, invalid token, auth required): tell the user "Sign in to Atlassian now, then tell me when you are done." Wait for the user. After the user confirms, try the tool call again. If it still fails, fall through to Path 2 or 3.
    - Never print tokens or secrets.
 
-#### Path 2: Jira REST API fallback
+#### Path 2: Jira REST API fallback (via Infisical or env vars)
 
-If no Jira tool is available but `JIRA_BASE_URL`, `JIRA_EMAIL`, and `JIRA_API_TOKEN` are set, do both actions with the Jira REST API (set `BRANCH`, `TICKET_KEY`, `BRANCH_URL`, `PR_URL`, and `PR_NUMBER` first if this is a new shell):
+If no Jira tool is available, fetch the Jira credentials from Infisical first (preferred), or use `JIRA_BASE_URL`, `JIRA_EMAIL`, and `JIRA_API_TOKEN` if already set in the environment (set `BRANCH`, `TICKET_KEY`, `BRANCH_URL`, `PR_URL`, and `PR_NUMBER` first if this is a new shell):
 
 ```bash
 set -e
-: "${JIRA_BASE_URL:?missing JIRA_BASE_URL}"
-: "${JIRA_EMAIL:?missing JIRA_EMAIL}"
-: "${JIRA_API_TOKEN:?missing JIRA_API_TOKEN}"
+# Fetch from Infisical if not already in the environment (preferred secret source).
+if [ -z "${JIRA_BASE_URL:-}" ]; then
+  JIRA_BASE_URL=$(infisical secrets get JIRA_BASE_URL --plain --silent --env="${INFISICAL_ENV:-dev}" 2>/dev/null) || true
+fi
+if [ -z "${JIRA_EMAIL:-}" ]; then
+  JIRA_EMAIL=$(infisical secrets get JIRA_EMAIL --plain --silent --env="${INFISICAL_ENV:-dev}" 2>/dev/null) || true
+fi
+if [ -z "${JIRA_API_TOKEN:-}" ]; then
+  JIRA_API_TOKEN=$(infisical secrets get JIRA_API_TOKEN --plain --silent --env="${INFISICAL_ENV:-dev}" 2>/dev/null) || true
+fi
+: "${JIRA_BASE_URL:?missing JIRA_BASE_URL (not in env and not in Infisical)}"
+: "${JIRA_EMAIL:?missing JIRA_EMAIL (not in env and not in Infisical)}"
+: "${JIRA_API_TOKEN:?missing JIRA_API_TOKEN (not in env and not in Infisical)}"
 # 2a. Link the branch URL.
 curl -sS -f -X POST \
   -H "Content-Type: application/json" \
   -u "$JIRA_EMAIL:$JIRA_API_TOKEN" \
   --data "{\"object\":{\"url\":\"$BRANCH_URL\",\"title\":\"Branch: $BRANCH\"}}" \
   "$JIRA_BASE_URL/rest/api/3/issue/$TICKET_KEY/remotelink"
-# 2b. Send the PR link to the ticket. Prefer a comment if the /issue/{issueIdOrKey}/comment endpoint exists.
-COMMENT_TEXT="PR: $PR_URL (#$PR_NUMBER)"
+# 2b. Send the PR link and a one-line description to the ticket. Prefer a comment if the /issue/{issueIdOrKey}/comment endpoint exists.
+# Get the short description from the PR title: strip ticket-key prefix, trim, lowercase.
+PR_TITLE=$(gh pr view "$BRANCH" --json title -q .title 2>/dev/null) || true
+if [ -n "$PR_TITLE" ]; then
+  PR_DESC=$(printf '%s\n' "$PR_TITLE" | sed -E 's#^[A-Z]{2,}-[0-9]+:\s*##; s#^[A-Z]{2,}-[0-9]+##' | awk '{$1=$1;print}' | tr '[:upper:]' '[:lower:]' | sed -E 's#^[[:space:]]+##; s#[[:space:]]+$##')
+  if [ -z "$PR_DESC" ]; then
+    PR_DESC=$(printf '%s\n' "$PR_TITLE" | awk '{$1=$1;print}' | tr '[:upper:]' '[:lower:]' | sed -E 's#^[[:space:]]+##; s#[[:space:]]+$##')
+  fi
+else
+  PR_DESC=""
+fi
+COMMENT_LINE1="PR: $PR_URL (#$PR_NUMBER)"
+COMMENT_TEXT="${COMMENT_LINE1}${PR_DESC:+\n}${PR_DESC}"
 # Jira Cloud REST API v3 requires the comment body to be an Atlassian Document Format (ADF) object; a plain string is rejected.
 # Try to avoid duplicate PR comments: fetch recent comments first.
 EXISTING=$(curl -sS -f -u "$JIRA_EMAIL:$JIRA_API_TOKEN" "$JIRA_BASE_URL/rest/api/3/issue/$TICKET_KEY/comment?maxResults=50" 2>/dev/null) || true
@@ -431,7 +452,7 @@ else
     curl -sS -f -X POST \
       -H "Content-Type: application/json" \
       -u "$JIRA_EMAIL:$JIRA_API_TOKEN" \
-      --data "{\"object\":{\"url\":\"$PR_URL\",\"title\":\"PR: #$PR_NUMBER\"}}" \
+      --data "{\"object\":{\"url\":\"$PR_URL\",\"title\":\"PR: #$PR_NUMBER${PR_DESC:+ — }${PR_DESC}\"}}" \
       "$JIRA_BASE_URL/rest/api/3/issue/$TICKET_KEY/remotelink" || true
   }
 fi
@@ -439,7 +460,7 @@ fi
 
 #### Path 3: No Jira tool and no API credentials
 
-Do not fail the PR. Ask the user to sign in to Atlassian (OAuth) in their client and reload it, or to set `JIRA_BASE_URL`, `JIRA_EMAIL`, and `JIRA_API_TOKEN` for the REST API fallback. Wait for the user once. If they give credentials or confirm sign-in, retry Path 1 or 2. If they cannot, report both skips:
+Do not fail the PR. Ask the user to sign in to Atlassian (OAuth) in their client and reload it, or to set `JIRA_BASE_URL`, `JIRA_EMAIL`, and `JIRA_API_TOKEN` in Infisical (or in the environment) for the REST API fallback. Wait for the user once. If they give credentials or confirm sign-in, retry Path 1 or 2. If they cannot, report both skips:
 
 - "PR created. Jira branch link skipped for $TICKET_KEY (Atlassian not connected and no Jira REST API credentials). Add this branch link manually: $BRANCH_URL"
 - "PR link not sent to $TICKET_KEY. Add the PR link manually: $PR_URL"
@@ -620,6 +641,6 @@ Use these when the base is `staging` or `main`. They replace the feature templat
 
 - One review and a green pipeline are required before merging (README / ONBOARDING Phase 5).
 - If `gh` is missing or not logged in, run `gh auth login` first (needs `repo` scope).
-- Jira work (Step 5a): only when the branch name has a ticket key (`<PROJECT>-<number>`, e.g. `SLK-123`). Step 5a now does two actions on that ticket: link the branch URL, and send the PR link to the ticket. Preferred path is a Jira tool call (`createJiraIssueRemoteIssueLink` on the `atlassian` server in `.mcp.json`, via `discover`/`executeWrite`) that adds the branch URL as a remote link, plus the same server's add-comment tool, or another remote-link tool on that server, to send the PR link to the ticket. If Atlassian is not connected or not signed in, ask the user to sign in and reload, then retry. The fallback is the Jira REST API (`JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN`): first add the branch URL as a remote link, then add the PR link as a comment (with a duplicate check) or as a second remote link. If both fail, report the skip and the manual branch URL and PR URL; the PR still stands.
+- Jira work (Step 5a): only when the branch name has a ticket key (`<PROJECT>-<number>`, e.g. `SLK-123`). Step 5a now does two actions on that ticket: link the branch URL, and send the PR link to the ticket. Preferred path is a Jira tool call (`createJiraIssueRemoteIssueLink` on the `atlassian` server in `.mcp.json`, via `discover`/`executeWrite`) that adds the branch URL as a remote link, plus the same server's add-comment tool, or another remote-link tool on that server, to send the PR link to the ticket. If Atlassian is not connected or not signed in, ask the user to sign in and reload, then retry. The fallback is the Jira REST API: credentials are fetched from Infisical first (preferred), then from `JIRA_BASE_URL`, `JIRA_EMAIL`, and `JIRA_API_TOKEN` in the environment. First add the branch URL as a remote link, then add the PR link as a comment (with a duplicate check) or as a second remote link. If both fail, report the skip and the manual branch URL and PR URL; the PR still stands.
 - This skill only opens a PR. If the user says “ship this”, clarify: this skill opens a PR; it does not merge or deploy.
 - The new Step 5a feature sends the PR link to the Jira ticket after the PR exists. It does not change when the PR is created, and it does not merge, approve, or close the ticket.

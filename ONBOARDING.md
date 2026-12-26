@@ -15,9 +15,9 @@
 
 ## How to read this guide
 
-SlotLock is **Pre-MVP**. Planning is complete, but the Docker setup, Laravel app, and tests described in the README are Sprint 0 deliverables. Throughout this guide:
+SlotLock is **Pre-MVP**. Planning is complete, but the local data services are available and the Laravel app and application tests are Sprint 0 deliverables. Throughout this guide:
 
-- **[EXISTS]** means it is in the repo or documented today (README, `.env.example`). Project plan and ADR docs are planned but not in this repo yet.
+- **[EXISTS]** means it is in the repo or documented today (README, `.env.example`). See the [project plan](docs/project-plan.md) for current scope and ADR status.
 - **[SPRINT 0]** means you will build, configure, and document it. Commands marked this way are the *proposed* shape, not verified against the repo. Replace them with the real ones as you build, and update the README as part of that work (the README explicitly requires this).
 
 > **Core rule of the project:** a space can never be double-booked. Bookings are `[start, end)` UTC intervals, and creation runs in a database transaction that serializes concurrent requests per space. Every design choice below protects that guarantee.
@@ -28,9 +28,9 @@ SlotLock is **Pre-MVP**. Planning is complete, but the Docker setup, Laravel app
 | --- | --- | --- |
 | README, project plan, ADRs | Exists | ADR-008 stays a draft until the spike finishes |
 | `.env.example` | Referenced by the README | Confirm it is in the repo |
-| Docker Compose stack (`app`, `mongo`, `redis`, `mailpit`) | Sprint 0 | README says setup commands are filled in once it exists |
+| Docker Compose data services | Available | MongoDB, Redis, and Mailpit. Laravel services are pending. |
 | Laravel app and `APP_KEY` | Sprint 0 | One key per environment |
-| Replica set initialization | Sprint 0 | Required for transactions |
+| Replica set initialization | Automated | The MongoDB health check initializes rs0 and verifies PRIMARY |
 | Migrations, indexes, seeders | Sprint 0 | Index creation is a repeatable step |
 | Test suite with concurrency tests | Sprint 0 | Must pass before merging |
 | CI pipeline (Pint, Larastan, tests, Docker build) | Described in README | Confirm whether it is configured yet |
@@ -38,11 +38,11 @@ SlotLock is **Pre-MVP**. Planning is complete, but the Docker setup, Laravel app
 
 ### Names and commands to verify
 
-The repo has no Docker or app code yet, so this guide assumes the following. Check each against the real file before you rely on it.
+The data services are configured in `docker-compose.yml`. Check proposed application tooling against the implementation as it lands.
 
 | Assumed here | Check against |
 | --- | --- |
-| `mongo:7` image | `docker-compose.yml` |
+| `mongo:8.0.40` image | `docker-compose.yml` |
 | `mongodb/laravel-mongodb` package | `composer.json` |
 | Infisical flags such as `--env=dev` | `infisical --help` and the Infisical docs |
 | `./vendor/bin/phpstan analyse` for Larastan | `phpstan.neon` and the CI workflow |
@@ -88,12 +88,14 @@ Note: `.pre-commit-config.yaml` stays as the scan source Husky's pre-commit call
 Read these before writing code:
 
 1. `README.md`
-2. Project plan (scope, architecture, backlog, risks) — planned, not in this repo yet
+2. [Project plan](docs/project-plan.md) — scope, architecture, backlog, and risks
 3. ADRs (especially ADR-008, still a draft until the spike finishes) — planned, not in this repo yet
 
-> Status (SLK-25): the project plan and ADRs are not in this repo and could not be located. ADR-008 will be written by the lead architect before the booking-lock spike starts.
+> ADR-008 will be written by the lead architect before the booking-lock spike starts.
 
-### 1.3 Configure environment variables
+### 1.3 Configure environment variables for the Laravel services [SPRINT 0]
+
+Start the data services using Phase 2. The app and worker use the following secret sources once wired.
 
 **Option A: Infisical (preferred).** Ask the team lead to add you to the Infisical project with access to the `dev` environment.
 
@@ -121,7 +123,7 @@ chmod 600 .env        # Linux/macOS: only you can read it (Windows: restrict to 
 
 Use the guard above. Do not use a plain `cp .env.example .env` command. A plain `cp` command overwrites your local changes without warning. It can also delete keys you generated in later steps. You can also use `cp -n .env.example .env`. The `-n` option means do not overwrite an existing file. The guard works the same in POSIX shells (the standard shell type on Linux, including Fedora, and on macOS). See `docs/local-setup.md`.
 
-`.env.example` lists variable names only. Fill in local-safe values yourself. Inside Docker, use the Compose service names as hosts: `MONGODB_URI=mongodb://mongo:27017/slotlock?replicaSet=rs0`, `REDIS_HOST=redis` with `REDIS_PORT=6379`, `CACHE_STORE=redis`, `QUEUE_CONNECTION=redis`, and `MAIL_HOST=mailpit` with `MAIL_MAILER=smtp` and `MAIL_PORT=1025`. These names resolve only inside the Compose network. If you run PHP or Artisan directly on your host machine, use `127.0.0.1` instead of the service names. Never paste a production or staging URI, an Infisical token, or a real API key into `.env.example` or documentation. See the full snippet and host note in `docs/local-setup.md`. Confirm `.env` is git-ignored:
+`.env.example` lists variable names only. Fill in local-safe values yourself. Inside Docker, use the Compose service names as hosts: `MONGODB_URI=mongodb://mongo:27017/slotlock?replicaSet=rs0`, `REDIS_HOST=redis` with `REDIS_PORT=6379`, `CACHE_STORE=redis`, `QUEUE_CONNECTION=redis`, and `MAIL_HOST=mailpit` with `MAIL_MAILER=smtp` and `MAIL_PORT=1025`. These names resolve only inside the Compose network. For host clients, use `127.0.0.1` and add `directConnection=true` to the MongoDB URI. Never paste a production or staging URI, an Infisical token, or a real API key into `.env.example` or documentation. See the full snippet and host note in `docs/local-setup.md`. Confirm `.env` is git-ignored:
 
 ```bash
 git check-ignore -v .env
@@ -137,110 +139,27 @@ git check-ignore -v .env
 
 ## Phase 2: Local Container & Replica Set Initialization
 
-### 2.1 What the local stack contains [EXISTS as a design, SPRINT 0 to build]
-
-The README specifies four services:
-
-| Service | Purpose |
-| --- | --- |
-| `app` | Laravel + Blade (Alpine.js, Tailwind) |
-| `mongo` | MongoDB as a **single-node replica set** |
-| `redis` | Queue/cache (Render Key Value in hosted environments) |
-| `mailpit` | Catches outgoing email locally |
-
-If `docker-compose.yml` is not in the repo yet, you are probably the person building it. Use 2.3 onward as the Sprint 0 task list.
-
-### 2.2 Start the stack
+### 2.1 Start the local data services [EXISTS]
 
 ```bash
-docker compose up -d
+./scripts/preflight.sh
+docker compose up -d --wait
 docker compose ps
-docker compose logs -f mongo     # Ctrl+C to leave
+docker compose exec -T mongo mongosh --quiet --eval 'printjson(rs.status().members.map(m => ({ name: m.name, state: m.stateStr })))'
+docker compose exec -T redis redis-cli ping
 ```
 
-> **MongoDB replica set is mandatory.** Multi-document transactions only work on a replica set (or sharded cluster). A standalone `mongod` will start fine, then fail at the first `DB::transaction()` call. Production uses Atlas, which is a replica set already. Local and CI must match it, or your concurrency tests are meaningless.
+Expect a single member, `mongo:27017`, in `PRIMARY`, and a Redis response of `PONG`. The MongoDB probe initializes `rs0` when MongoDB reports that the set is uninitialized. For readiness diagnostics, inspect the container health log or use `docker compose logs mongo`.
 
-### 2.3 Sprint 0 tasks (execute, then document in the README)
+The stack uses `mongo:8.0.40`, `redis:7.4.12-alpine`, and `axllent/mailpit:v1.31.0`. The four host ports are local-only on `127.0.0.1`. See the [README endpoint table](README.md#start-the-local-data-services) for both MongoDB URIs, Mailpit SMTP settings, and the web UI at [http://127.0.0.1:8025](http://127.0.0.1:8025).
 
-Work through these in order. Each ends with a verification command.
+### 2.2 Stop the stack
 
-#### Task A: Compose file and Dockerfile [SPRINT 0]
+`docker compose stop` and `docker compose down` preserve the project-scoped MongoDB volume. Removing the volume with `docker compose down --volumes` deletes the database and replica set configuration.
 
-1. Start `mongo` with a replica set name, for example:
+### 2.3 Remaining Sprint 0 application tasks [SPRINT 0]
 
-```yaml
-# docker-compose.yml (sketch, adapt to the real file)
-services:
-  mongo:
-    image: mongo:7
-    command: ["--replSet", "rs0", "--bind_ip_all"]
-    ports: ["27017:27017"]
-    volumes: ["mongo-data:/data/db"]
-    healthcheck:
-      # Idempotent: initiates the replica set on first run, healthy once the node is PRIMARY
-      test:
-        - CMD
-        - mongosh
-        - --quiet
-        - --eval
-        - "try { rs.status().myState === 1 ? quit(0) : quit(1) } catch (e) { rs.initiate({_id:'rs0',members:[{_id:0,host:'mongo:27017'}]}); quit(1) }"
-      interval: 5s
-      retries: 20
-  app:
-    depends_on:
-      mongo: { condition: service_healthy }
-      redis: { condition: service_started }
-
-volumes:
-  mongo-data:
-```
-
-> **Healthcheck trap:** a check that only tests `isWritablePrimary` never passes on a replica set that has not been initiated yet, so anything waiting on `service_healthy` hangs forever. Initiating inside the check, as above, avoids a separate init service. The manual command in Task C is for checking or repairing, not for every first run.
-
-2. Make sure the `app` container has the MongoDB PHP extension and the Laravel MongoDB package (`mongodb/laravel-mongodb`) available.
-3. Use `depends_on` with health conditions so `app` waits for `mongo` and `redis`.
-
-#### Task B: Generate the Laravel `APP_KEY` [SPRINT 0]
-
-```bash
-docker compose exec app php artisan key:generate
-```
-
-If you are using Infisical, do not leave the key only in a local `.env`. Generate it with `--show`, then store it in Infisical `dev`:
-
-```bash
-docker compose exec app php artisan key:generate --show
-```
-
-> Each environment (`dev`, `staging`, `prod`) gets its **own** `APP_KEY`. Rotating a production key invalidates encrypted data and sessions, so never reuse or casually regenerate it.
-
-#### Task C: Initialize the MongoDB replica set [SPRINT 0]
-
-A fresh single-node replica set must be initiated once. The healthcheck in Task A already does this on first run, so nobody has to do it by hand. Use the command below to check or repair it, or move it into a separate init script if you prefer.
-
-```bash
-docker compose exec mongo mongosh --eval '
-  try { rs.status() }
-  catch (e) {
-    rs.initiate({ _id: "rs0", members: [{ _id: 0, host: "mongo:27017" }] })
-  }
-'
-```
-
-Verify:
-
-```bash
-docker compose exec mongo mongosh --quiet --eval 'rs.status().members.map(m => m.stateStr)'
-# Expected: [ 'PRIMARY' ]
-```
-
-Set the app connection string to include the replica set:
-
-```bash
-MONGODB_URI=mongodb://mongo:27017/slotlock?replicaSet=rs0
-```
-
-> **Hostname trap:** the member `host` in `rs.initiate` must be resolvable from the `app` container (the Compose service name `mongo`). If you initiate with `localhost:27017`, the host machine works but the app container does not, and transactions fail with server-selection errors.
+Implement the Laravel services with PHP 8.4, Laravel 13, and Node.js 22 LTS. Wire the MongoDB PHP extension and Laravel integration, the [SLK-15 app and worker contract](docs/configuration.md), and health-based startup dependencies for MongoDB and Redis. Generate a unique application key per environment after the app service exists. See the [local setup guide](docs/local-setup.md) for local key generation.
 
 #### Task D: Create indexes [SPRINT 0]
 
@@ -274,32 +193,9 @@ docker compose exec app php artisan db:seed
 
 Seed at least: one admin user, two or three spaces (with different buffer times and hourly/daily pricing), a few sample bookings in different statuses, and one blocked period. Keep the seeder deterministic so tests and demos are reproducible.
 
-#### Task F: Record URLs and update the README [SPRINT 0]
+#### Task F: Document application startup [SPRINT 0]
 
-Once the stack runs, replace the README's "will be filled in during Sprint 0" note with the real values:
-
-```bash
-docker compose ps --format "table {{.Service}}\t{{.Ports}}"
-```
-
-Document: app URL, Mailpit UI URL (Mailpit's default web UI port is 8025), Mongo and Redis ports, the exact migrate/seed commands, and a "reset everything" command:
-
-```bash
-docker compose down -v && docker compose up -d   # destroys local data
-```
-
-### 2.4 Verify the whole stack
-
-```bash
-docker compose exec app php artisan about
-docker compose exec mongo mongosh --quiet --eval 'rs.status().ok'                  # expected: 1
-docker compose exec mongo mongosh --quiet --eval 'db.hello().isWritablePrimary'    # expected: true
-docker compose exec redis redis-cli ping                                          # expected: PONG
-```
-
-Sprint 0 stretch: add a small `php artisan slotlock:health` command that pings Mongo (and checks it is a replica set primary) and Redis, so this check is one command that CI can reuse.
-
-Open the app URL and the Mailpit UI in a browser. Both should load.
+Record the app URL, key generation, migration and seeding commands, and application checks in the README when the Laravel services are available.
 
 ---
 
@@ -408,7 +304,7 @@ done
 
 ### 4.1 Decisions to settle before coding
 
-These product and design choices change the lock design and the data model. Check the project plan first (planned, not in this repo yet). Anything still undecided gets settled with the team and recorded in ADR-008.
+These product and design choices change the lock design and the data model. Check the [project plan](docs/project-plan.md) first. Anything still undecided gets settled with the team and recorded in ADR-008.
 
 1. **Do pending bookings hold the slot?** If yes, unapproved requests block other customers. If no, two pending requests can overlap and approval must re-check.
 2. **What interval does a daily booking occupy?** For example the space's opening hours on that local date, or local midnight to midnight, converted to UTC.
@@ -585,15 +481,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.3'
+          php-version: '8.4'
           extensions: mongodb, redis
       - run: composer install --no-interaction --prefer-dist
       - run: ./vendor/bin/pint --test
       - run: ./vendor/bin/phpstan analyse --memory-limit=1G
       - name: Start MongoDB replica set and Redis
-        run: |
-          docker compose up -d mongo redis
-          # wait for health, then run the same idempotent replica set init as local
+        run: docker compose up -d --wait mongo redis
       - run: php artisan test
 
   docker-build:
@@ -603,7 +497,7 @@ jobs:
       - run: docker build -t slotlock:ci .
 ```
 
-> **CI gotcha:** GitHub Actions `services:` containers cannot take startup arguments such as `--replSet`. Start MongoDB in a normal step (Compose or `docker run`) and run the same replica set init script as local. CI must test against a replica set, or the concurrency tests prove nothing.
+The MongoDB health check initializes `rs0` on an empty volume and reports healthy once `mongo:27017` is PRIMARY. Compose waits for MongoDB and Redis to become healthy before the test step starts.
 
 ---
 
@@ -714,16 +608,24 @@ Notes:
 
 ## Troubleshooting
 
+For MongoDB startup or replica set errors, check container health first with `docker compose ps mongo`. To see the latest probe output, run:
+
+```bash
+docker inspect --format '{{json .State.Health}}' "$(docker compose ps -q mongo)"
+```
+
+**Destructive reset:** `docker compose down -v` deletes persistent database volumes for this Compose project, including MongoDB documents and replica set metadata. Use it only when intentionally resetting disposable local data.
+
 | Symptom | Likely cause | Fix |
 | --- | --- | --- |
-| "Transaction numbers are only allowed on a replica set member or mongos" | Standalone `mongod`, or the replica set was never initiated | Run the init from Phase 2, Task C; confirm `MONGODB_URI` includes `replicaSet=rs0` |
-| Server selection timeout from the app, but `mongosh` from the host works | Replica set member host was set to `localhost:27017` | Reconfigure the member host to `mongo:27017` or recreate with `docker compose down -v` and re-init |
-| `rs.status()` says no replset config has been received | Init never ran | Run `rs.initiate` (idempotent init script) |
+| "Transaction numbers are only allowed on a replica set member or mongos" | Standalone `mongod`, or the replica set was never initiated | Check MongoDB health and logs from Phase 2. Confirm `MONGODB_URI` includes `replicaSet=rs0`. |
+| Server selection timeout from the app, but `mongosh` from the host works | Replica set member host was set to `localhost:27017` | Check the probe output for the configured member address. The expected address is `mongo:27017`. Preserve the volume if it contains data you need. |
+| `rs.status()` says no replset config has been received | Automatic initialization is pending or failed | Check the health probe output for initialization errors. The probe initializes an uninitialized set and reports healthy after the member becomes PRIMARY. |
 | Transient transaction or write conflict errors surface as 500s | Missing or incomplete retry loop | Retry transient errors with a bound; map exhaustion to a conflict response |
 | "No application encryption key has been specified" | `APP_KEY` missing | `key:generate --show`, store the value in Infisical `dev` or `.env` |
 | `infisical run` fails with an auth or project error | Not logged in, or `infisical init` not run | `infisical login`, then `infisical init`; check the environment flag |
-| Port already in use (27017, 6379, 8025) | A local service holds the port | Stop it or change the host port mapping in Compose |
-| Concurrency test passes alone, fails in CI | Replica set not initiated in CI, or fixtures not committed for worker processes | Check the CI init step; see the test skeleton notes in Phase 3 |
+| Port already in use (27017, 6379, 1025, 8025) | A local service holds the port | Stop it or change the host port mapping in Compose |
+| Concurrency test passes alone, fails in CI | Replica set not initiated in CI, or fixtures not committed for worker processes | Check that the Compose startup step waits for MongoDB health. See the test skeleton notes in Phase 3. |
 
 ## Who to ask
 

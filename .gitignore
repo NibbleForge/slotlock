@@ -2,6 +2,7 @@
 .env
 .env.*
 !.env.example
+!.env.ci
 
 # Per-developer Infisical workspace binding (created by `infisical init`) — not committed.
 .infisical.json
@@ -11,3 +12,17 @@
 
 # Node dependencies (Husky git hooks)
 node_modules/
+
+/vendor/
+
+# Laravel
+/database/*.sqlite
+/database/*.sqlite-journal
+/storage/*.key
+/storage/logs/
+/bootstrap/cache/*.php
+/public/hot
+/public/storage
+.phpunit.result.cache
+
+/storage/framework/views/

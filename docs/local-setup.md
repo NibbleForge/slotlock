@@ -6,7 +6,7 @@ Infisical is the main way to give secrets to the local Docker stack. Use the `.e
 
 The `.env` fallback is for offline, unauthenticated, Docker-based local development only. It is not for staging or production. It does not replace Infisical.
 
-> **Status:** Sprint 0 has not added the Compose file yet. The `docker compose` commands below are the target commands from `README.md`. Use them once the Compose file exists.
+Start the local infrastructure with `docker compose up -d --wait` and inspect it with `docker compose ps`. The three services run without application secrets. Follow the [README](../README.md#start-the-local-data-services) for ports, health checks, and data-preserving shutdown. The application fallback below applies when the Laravel services are added.
 
 ## Rules for the fallback
 
@@ -56,6 +56,7 @@ REDIS_HOST=redis
 REDIS_PORT=6379
 CACHE_STORE=redis
 QUEUE_CONNECTION=redis
+SESSION_DRIVER=redis
 
 # Local Mail Catcher (Mailpit)
 MAIL_MAILER=smtp
@@ -68,12 +69,14 @@ Service hostname note: `mongo`, `redis`, and `mailpit` resolve inside the Docker
 If you run PHP or Artisan directly on your host machine, do not use the service names. Use `127.0.0.1` instead. `127.0.0.1` means your own machine:
 
 ```dotenv
-MONGODB_URI=mongodb://127.0.0.1:27017/slotlock?replicaSet=rs0
+MONGODB_URI=mongodb://127.0.0.1:27017/slotlock?replicaSet=rs0&directConnection=true
 REDIS_HOST=127.0.0.1
 MAIL_HOST=127.0.0.1
 ```
 
-Keep `REDIS_PORT=6379` and `MAIL_PORT=1025`. This works only if the Compose file maps those ports to your host machine. Confirm the port mapping in the Compose file once Sprint 0 adds it.
+The replica set advertises `mongo:27017`, which does not resolve on the host. `directConnection=true` keeps the host client connected to the published single-node replica set without attempting discovery of the container hostname. Keep this option out of the container URI and do not use it for multi-node production deployments.
+
+Keep `REDIS_PORT=6379` and `MAIL_PORT=1025`. Both ports are published on `127.0.0.1`. The Mailpit inbox is at [http://127.0.0.1:8025](http://127.0.0.1:8025).
 
 Other local-safe starting points:
 
@@ -82,7 +85,7 @@ Other local-safe starting points:
 | `APP_NAME` | `SlotLock` |
 | `APP_ENV` | `local` |
 | `APP_DEBUG` | `true` |
-| `APP_URL` | The local app URL from the Compose file |
+| `APP_URL` | The local app URL once the Laravel service is available |
 | `DB_CONNECTION` | `mongodb` |
 | `MONGODB_DATABASE` | `slotlock` |
 | `REDIS_PASSWORD` | Leave empty for the local Redis service |
@@ -94,14 +97,14 @@ Do not copy values from staging or production into this file. Never paste a prod
 
 ### 3. Start the stack
 
-Once the Compose file exists:
+From the repository root:
 
 ```bash
-docker compose up -d
+docker compose up -d --wait
 docker compose ps
 ```
 
-The local stack runs the app, MongoDB as a single-node replica set (required for transactions), Redis, and Mailpit.
+The local stack runs MongoDB as a single-node replica set, Redis, and Mailpit. Run `docker compose down` to stop the stack and keep MongoDB data. Adding `--volumes` also deletes the database and replica set metadata.
 
 ### 4. Generate the local `APP_KEY`
 
@@ -121,14 +124,14 @@ A running container does not get a new value. Change the value in `.env` first. 
 docker compose up -d --force-recreate
 ```
 
-## Switch back to Infisical
+## Switch the future application services back to Infisical
 
 When you get Infisical access, use the main path again:
 
 ```bash
 infisical login
 infisical init                      # once; select the SlotLock project
-infisical secrets --env=dev         # check: you can read the dev secrets
+# Run the non-printing dev verification in docs/configuration.md first.
 infisical run --env=dev -- docker compose up -d --force-recreate
 ```
 
