@@ -65,6 +65,7 @@ services:
     build: .
     ports:
       - "127.0.0.1:8000:8000"
+      - "127.0.0.1:5173:5173"
     environment: &slotlock-environment
       DB_CONNECTION: "${DB_CONNECTION:?DB_CONNECTION is required. Set it in Infisical or .env.}"
       MONGODB_URI: "${MONGODB_URI:?MONGODB_URI is required. Set it in Infisical or .env.}"
