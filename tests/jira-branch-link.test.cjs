@@ -2,6 +2,10 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const { ownerRepoFromRemote, hasKey, linkBranch } = require('../scripts/jira-branch-link.cjs');
 
+process.env.JIRA_BASE_URL = process.env.JIRA_BASE_URL || 'https://jira.example.com';
+process.env.JIRA_EMAIL = process.env.JIRA_EMAIL || 'test@example.com';
+process.env.JIRA_API_TOKEN = process.env.JIRA_API_TOKEN || 'test-token';
+
 function makeFetch(status, body) {
   return async () => ({
     ok: status >= 200 && status < 300,
