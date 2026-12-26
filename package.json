@@ -2,13 +2,26 @@
   "name": "slotlock-hooks",
   "private": true,
   "version": "1.0.0",
+  "type": "module",
   "scripts": {
+    "build": "vite build",
+    "dev": "vite",
     "prepare": "husky",
-    "test": "docker compose exec -T app php artisan test"
+    "test": "docker compose exec -T app php artisan test",
+    "ports:free": "node scripts/kill-compose-ports.mjs",
+    "docker:up": "npm run ports:free && infisical run --env=dev -- docker compose up -d --wait"
   },
   "devDependencies": {
     "@commitlint/cli": "^19.0.0",
     "@commitlint/config-conventional": "^19.0.0",
-    "husky": "^9.0.0"
+    "@tailwindcss/vite": "^4.0.0",
+    "concurrently": "^10.0.3",
+    "husky": "^9.0.0",
+    "laravel-vite-plugin": "^3.1",
+    "tailwindcss": "^4.0.0",
+    "vite": "^8.0.0"
+  },
+  "optionalDependencies": {
+    "@laravel/multiplex": "^0.4.1"
   }
 }

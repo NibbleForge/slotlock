@@ -1,7 +1,7 @@
 branch=$(git symbolic-ref --short HEAD 2>/dev/null || true)
 
 case "$branch" in
-  main|master|dev|staging|'') exit 0 ;;
+  main|master|dev|staging|dependabot/*|'') exit 0 ;;
 esac
 
 if [ "${#branch}" -gt 175 ]; then
@@ -15,3 +15,6 @@ if ! printf '%s' "$branch" | grep -Eq '^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/[A-Za-z0
   echo "current branch: $branch" >&2
   exit 1
 fi
+
+# Link the branch to its Jira ticket, if the branch has one.
+node "$(git rev-parse --show-toplevel)/scripts/jira-branch-link.cjs" "$branch" || true
