@@ -77,6 +77,13 @@ Run `docker compose stop` to stop the containers or `docker compose down` to rem
 
 PHP 8.4, Laravel 13, and Node.js 22 LTS are the approved versions. The application runs with `docker compose up -d --wait` (app service waits on healthy mongo/redis) or `php artisan serve`. Generate `APP_KEY` with `php artisan key:generate --show` and store it in Infisical in all three environments (`dev`, `staging`, `prod`); for local-only use, put it in `.env` (never commit). The app uses the [SLK-15 configuration contract](docs/configuration.md) with Infisical or the [local fallback](docs/local-setup.md). See the [Husky guide](docs/husky.md) for hook setup.
 
+#### Frontend dev server
+
+- Dev server: `docker compose exec app npm run dev`
+- Host URL: `http://127.0.0.1:5173`
+- Production build: `docker compose exec app npm run build` (also runs in the Docker build)
+- Sample page: `http://127.0.0.1:8000/sample`
+
 ## Project documentation
 
 - [Project plan](docs/project-plan.md) — scope, architecture, backlog, delivery plan, and risks
