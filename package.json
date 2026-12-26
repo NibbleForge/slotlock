@@ -11,6 +11,9 @@
     "ports:free": "node scripts/kill-compose-ports.mjs",
     "docker:up": "npm run ports:free && infisical run --env=dev -- docker compose up -d --wait"
   },
+  "dependencies": {
+    "alpinejs": "^3.14.0"
+  },
   "devDependencies": {
     "@commitlint/cli": "^19.0.0",
     "@commitlint/config-conventional": "^19.0.0",

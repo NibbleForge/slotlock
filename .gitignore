@@ -22,6 +22,7 @@ node_modules/
 /storage/logs/
 /bootstrap/cache/*.php
 /public/hot
+/public/build
 /public/storage
 .phpunit.result.cache
 
