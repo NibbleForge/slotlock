@@ -160,3 +160,4 @@ Use these templates when creating or promoting a PR. Fill all sections. Never in
 - Risk: pick Low, Medium, or High; state blast radius, user impact, and rollback plan.
 - Screenshots / Output: optional; delete if no UI changes or relevant logs.
 - Promotion PRs (dev->staging, staging->main): use the promotion templates above; assign to the authenticated user; the `Promotion PR metadata` workflow adds `Promotion` plus `Staging`/`Production` labels automatically.
+- Kody AI (and other bots or agents) must not overwrite or edit the existing PR body. If there is additional information to add, append it to the end of the PR body. Do not replace existing content.
