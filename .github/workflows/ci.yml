@@ -14,10 +14,15 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # ============================================================
-  # QUALITY JOB
-  # Purpose: shell syntax check, ShellCheck, preflight tests
-  # ============================================================
+  # +----------------------------------------------------------+
+  # |                         CI JOBS                          |
+  # |  Quality / Security / Compliance & Spec / Verification   |
+  # +----------------------------------------------------------+
+
+  # +----------------------------------------------------------+
+  # | QUALITY                                                  |
+  # | Shell syntax check, ShellCheck, preflight tests          |
+  # +----------------------------------------------------------+
   quality:
     name: Quality
     runs-on: ubuntu-latest
@@ -35,10 +40,10 @@ jobs:
       - name: Test preflight behavior
         run: sh tests/preflight.test.sh
 
-  # ============================================================
-  # SECURITY JOB
-  # Purpose: Gitleaks secret scan
-  # ============================================================
+  # +----------------------------------------------------------+
+  # | SECURITY                                                 |
+  # | Gitleaks secret scan                                     |
+  # +----------------------------------------------------------+
   security:
     name: Security
     runs-on: ubuntu-latest
@@ -60,10 +65,11 @@ jobs:
       - name: Run gitleaks
         run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact
 
-  # ============================================================
-  # COMPLIANCE & SPEC JOB
-  # Purpose: config contract, Compose validation, commit format, Jira smoke test
-  # ============================================================
+  # +----------------------------------------------------------+
+  # | COMPLIANCE & SPEC                                        |
+  # | Config contract, Compose validation, commit format,      |
+  # | Jira smoke test                                          |
+  # +----------------------------------------------------------+
   compliance-spec:
     name: Compliance & Spec
     runs-on: ubuntu-latest
@@ -137,10 +143,10 @@ jobs:
           JIRA_EMAIL: test@example.com
           JIRA_API_TOKEN: test-token
 
-  # ============================================================
-  # VERIFICATION JOB
-  # Purpose: Pest against MongoDB replica set rs0 and Redis, plus PHPStan
-  # ============================================================
+  # +----------------------------------------------------------+
+  # | VERIFICATION                                             |
+  # | Pest against MongoDB rs0 and Redis, plus PHPStan         |
+  # +----------------------------------------------------------+
   verification:
     name: Verification
     runs-on: ubuntu-latest
@@ -249,10 +255,10 @@ jobs:
         if: always()
         run: docker rm -f ci-mongo ci-redis || true
 
-  # ============================================================
-  # CI STATUS JOB (aggregator)
-  # Purpose: fail if any needed job is not success; only required check
-  # ============================================================
+  # +----------------------------------------------------------+
+  # | CI STATUS (aggregator)                                   |
+  # | Fail if any needed job is not success. Only required.    |
+  # +----------------------------------------------------------+
   ci-status:
     name: CI status
     if: always()
