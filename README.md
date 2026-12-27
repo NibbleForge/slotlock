@@ -104,6 +104,16 @@ Bookings are stored as `[start, end)` UTC intervals. Creating a booking runs in 
 - Integration branch: `dev` (canonical).
 - Definition of Done: acceptance criteria met, tests passing, reviewed, deployed to staging
 
+### Code quality (local)
+
+Larastan runs at level 5. Run the local checks in the app container:
+
+```bash
+docker compose exec app composer run lint
+docker compose exec app composer run lint:fix
+docker compose exec app composer run analyse
+```
+
 ## Configuration and secrets
 
 - Secrets are managed in Infisical (`dev`, `staging`, `prod`) and synced to Render.
