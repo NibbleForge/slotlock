@@ -205,6 +205,18 @@ jobs:
           docker exec ci-mongo mongosh --quiet --eval 'print("rs0 state: " + rs.status().myState + " (" + rs.status().members[0].stateStr + ")")'
           docker exec ci-redis redis-cli ping
 
+      - name: Set up Node
+        uses: actions/setup-node@v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build frontend assets
+        run: npm run build
+
       - name: Run Pest
         run: php artisan test --fail-on-empty-test-suite
 
