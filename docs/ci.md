@@ -1,31 +1,42 @@
 # CI
 
-This project uses separate GitHub Actions workflows for each check. Each workflow runs independently and appears as its own box in the Actions UI.
+This document describes the GitHub Actions workflow in `.github/workflows/ci.yml`.
 
-## Workflows
+## Jobs
 
-| Workflow file | Display name | Purpose |
-|---|---|---|
-| `quality.yml` | Quality | Shell syntax check, ShellCheck, preflight tests |
-| `security.yml` | Security | Gitleaks secret scan |
-| `compliance-spec.yml` | Compliance & Spec | Config contract test, Compose validation, commit format, Jira smoke test |
-| `verification.yml` | Verification | Pest against MongoDB replica set rs0 and Redis, plus PHPStan |
+| Job id | Display name | Purpose | Required? |
+|---|---|---|---|
+| `quality` | Quality | Shell syntax check, ShellCheck, preflight tests | No (covered by `ci-status`) |
+| `security` | Security | Gitleaks secret scan | No (covered by `ci-status`) |
+| `compliance-spec` | Compliance & Spec | Config contract test, Compose validation, commit format, Jira smoke test | No (covered by `ci-status`) |
+| `verification` | Verification | Pest against MongoDB replica set rs0 and Redis | No (covered by `ci-status`) |
+| `ci-status` | CI status | Aggregate status job; fails if any needed job is not `success` | Yes (only this job is a required check) |
+
+Only `ci-status` is made a required check in branch protection.
 
 ## Job graph
 
 ```mermaid
 flowchart LR
-    Q[Quality]
-    S[Security]
-    C[Compliance & Spec]
-    V[Verification]
+    Q[Quality] --> CS[CI status]
+    S[Security] --> CS
+    C[Compliance & Spec] --> CS
+    V[Verification] --> CS
 ```
 
-Each workflow is independent. There is no aggregator job; require each workflow individually in branch protection.
+## Static analysis
 
-## How to add a workflow
+PHPStan (via Larastan) runs in the `verification` job and locally via `composer run analyse`.
+Config: `phpstan.neon.dist` (level 5, `app/` only).
 
-1. Create a new file in `.github/workflows/`.
-2. Use the same triggers and concurrency pattern as the existing workflows.
-3. Update the workflow table in this document.
-4. Add the new workflow to branch protection as a required check.
+## How to add a job
+
+1. Add the job to `.github/workflows/ci.yml` with `timeout-minutes: 10`.
+2. Add the new job id to the `ci-status` `needs` list.
+3. Add the `result` check to the `ci-status` "Verify all required jobs succeeded" step.
+4. Update the job table in this document.
+5. Update the "Not run yet" notice in `ci-status` if applicable.
+
+## Rename rule
+
+Renaming a job means updating the required checks in branch protection. The job id is the stable identifier; display names can change but the id must stay consistent with `ci-status` needs and branch protection settings. If you rename a job, update branch protection to require the new name.

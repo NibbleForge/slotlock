@@ -67,7 +67,7 @@ Use this only for emergencies. The hooks exist to catch secrets and format error
 
 ## CI
 
-`.github/workflows/compliance-spec.yml` runs `npm ci` and checks commit messages with `commitlint`. It does not exercise the ticket or branch-naming rules, which depend on the branch context.
+`.github/workflows/ci.yml` has a `node-hooks` job that runs `npm ci` and checks a sample commit message with `commitlint`. It does not exercise the ticket or branch-naming rules, which depend on the branch context.
 
 ## Files
 
@@ -97,5 +97,5 @@ Use this only for emergencies. The hooks exist to catch secrets and format error
 
 - `README.md` — Development workflow and branch naming.
 - `ONBOARDING.md` Phase 1.2 and 5.2 — clone setup and branch workflow.
-- `.github/workflows/quality.yml`, `security.yml`, `compliance-spec.yml`, `verification.yml` — CI checks.
+- `.github/workflows/ci.yml` — CI checks.
 - `.github/workflows/secrets.yml` — Gitleaks scan in CI.

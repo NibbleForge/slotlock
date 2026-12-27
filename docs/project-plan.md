@@ -432,7 +432,7 @@ Target Render hosting with MongoDB Atlas and Redis-compatible managed services. 
 
 ### 12.4 CI foundation (SLK-16)
 
-CI runs via separate workflows: `quality.yml`, `security.yml`, `compliance-spec.yml`, `verification.yml`. `secrets.yml` configures Gitleaks with a pinned image version and pull retries. PR base/metadata workflows implement promotion rules and assignment/labels.
+Retain `.github/workflows/ci.yml` as the initial CI skeleton. Current files configure shell syntax and ShellCheck for preflight, conditional Compose validation, explicit skipped-check reporting and a Node 22 Commitlint sample. `.github/workflows/secrets.yml` configures Gitleaks with a pinned image version and pull retries. PR base/metadata workflows implement promotion rules and assignment/labels.
 
 Extend existing workflows with Pint, Larastan, Pest against a MongoDB replica set, core concurrency coverage and Docker build when prerequisites exist. Current application CI triggers on dev/main; staging promotion checks and branch protection requirements must be aligned explicitly. Scans and checks configured in a file are not proof that a live required check is active or passed.
 
@@ -699,7 +699,7 @@ This plan was prepared against the latest supplied development snapshot, `slotlo
 | `docs/configuration.md`                                                    | Required Compose variables and secret-source contract                                 |
 | `docs/local-setup.md`                                                      | Local-only fallback configuration                                                     |
 | `docs/husky.md`                                                            | Hook tooling, conventions and troubleshooting                                         |
-| `.github/workflows/quality.yml`, `security.yml`, `compliance-spec.yml`, `verification.yml` | CI checks (split into separate workflows) |
+| `.github/workflows/ci.yml`                                                 | Initial CI checks and skipped-check reporting                                         |
 | `.github/workflows/secrets.yml`                                            | Gitleaks scanning                                                                     |
 | `.github/workflows/pr-base-check.yml`                                      | PR promotion enforcement                                                              |
 | `.github/workflows/pr-promotion-meta.yml`                                  | PR assignment and labeling                                                            |
