@@ -27,3 +27,4 @@ node_modules/
 .phpunit.result.cache
 
 /storage/framework/views/
+/storage/framework/cache/
