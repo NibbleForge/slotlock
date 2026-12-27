@@ -154,7 +154,7 @@ jobs:
           echo "Required test values: OK"
 
       - name: Install dependencies
-        run: composer install --no-interaction --prefer-dist --no-scripts
+        run: composer install --no-interaction --prefer-dist
 
       - name: Start MongoDB (replica set rs0)
         run: |
