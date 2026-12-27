@@ -14,11 +14,19 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  shell:
-    name: Shell scripts
+  # +----------------------------------------------------------+
+  # |                         CI JOBS                          |
+  # |  Quality / Security / Compliance & Spec / Verification   |
+  # +----------------------------------------------------------+
+
+  # +----------------------------------------------------------+
+  # | QUALITY                                                  |
+  # | Shell syntax check, ShellCheck, preflight tests          |
+  # +----------------------------------------------------------+
+  quality:
+    name: Quality
     runs-on: ubuntu-latest
     timeout-minutes: 10
-
     steps:
       - name: Check out repository
         uses: actions/checkout@v7.0.1
@@ -32,14 +40,45 @@ jobs:
       - name: Test preflight behavior
         run: sh tests/preflight.test.sh
 
-  compose:
-    name: Compose config
+  # +----------------------------------------------------------+
+  # | SECURITY                                                 |
+  # | Gitleaks secret scan                                     |
+  # +----------------------------------------------------------+
+  security:
+    name: Security
     runs-on: ubuntu-latest
     timeout-minutes: 10
-
     steps:
       - name: Check out repository
         uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Pull gitleaks image
+        run: |
+          for i in 1 2 3; do
+            docker pull ghcr.io/gitleaks/gitleaks:v8.30.1 && break
+            echo "Pull failed, retrying in 10s..."
+            sleep 10
+          done
+
+      - name: Run gitleaks
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact
+
+  # +----------------------------------------------------------+
+  # | COMPLIANCE & SPEC                                        |
+  # | Config contract, Compose validation, commit format,      |
+  # | Jira smoke test                                          |
+  # +----------------------------------------------------------+
+  compliance-spec:
+    name: Compliance & Spec
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
 
       - name: Test documented configuration contract
         run: sh tests/config-contract.test.sh
@@ -48,14 +87,12 @@ jobs:
         id: compose
         run: |
           file=""
-
           for candidate in compose.yaml compose.yml docker-compose.yaml docker-compose.yml; do
             if [ -f "$candidate" ]; then
               file="$candidate"
               break
             fi
           done
-
           if [ -n "$file" ]; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
             echo "file=$file" >> "$GITHUB_OUTPUT"
@@ -70,19 +107,6 @@ jobs:
         env:
           COMPOSE_FILE_PATH: ${{ steps.compose.outputs.file }}
         run: docker compose --env-file .env.ci -f "$COMPOSE_FILE_PATH" config --quiet
-
-      # Skip branch removed: SLK-17 merged and docker-compose.yml now exists.
-
-  commits:
-    name: Commit format
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v7.0.1
-        with:
-          fetch-depth: 0
 
       - name: Set up Node
         uses: actions/setup-node@v4.4.0
@@ -119,28 +143,126 @@ jobs:
           JIRA_EMAIL: test@example.com
           JIRA_API_TOKEN: test-token
 
-  gitleaks:
-    name: Secret scan
+  # +----------------------------------------------------------+
+  # | VERIFICATION                                             |
+  # | Pest against MongoDB rs0 and Redis, plus PHPStan         |
+  # +----------------------------------------------------------+
+  verification:
+    name: Verification
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      DB_CONNECTION: mongodb
+      MONGODB_DATABASE: slotlock_test
+      MONGODB_URI: "mongodb://127.0.0.1:27017/slotlock?replicaSet=rs0"
+      REDIS_HOST: 127.0.0.1
+      CACHE_STORE: redis
+      QUEUE_CONNECTION: redis
+      SESSION_DRIVER: redis
     steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          fetch-depth: 0
-      - name: Pull gitleaks image
-        run: |
-          for i in 1 2 3; do
-            docker pull ghcr.io/gitleaks/gitleaks:v8.30.1 && break
-            echo "Pull failed, retrying in 10s..."
-            sleep 10
-          done
-      - name: Run gitleaks
-        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
 
+      - name: Set up PHP
+        uses: shivammathur/setup-php@2.41.0
+        with:
+          php-version: '8.4'
+          extensions: mongodb, redis
+          coverage: none
+
+      - name: Verify required test values
+        run: |
+          set -euo pipefail
+          for name in DB_CONNECTION MONGODB_URI MONGODB_DATABASE REDIS_HOST CACHE_STORE QUEUE_CONNECTION SESSION_DRIVER; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Missing required test value: $name"
+              exit 1
+            fi
+          done
+          echo "Required test values: OK"
+
+      - name: Install dependencies
+        run: |
+          mkdir -p bootstrap/cache storage/framework/cache storage/framework/sessions storage/framework/views storage/framework/testing
+          composer install --no-interaction --prefer-dist
+
+      - name: Run PHPStan
+        run: composer run analyse -- --error-format=github --no-progress
+
+      - name: Start MongoDB (replica set rs0)
+        run: |
+          docker run -d --name ci-mongo -p 27017:27017 \
+            mongo:8.0.40 --replSet rs0 --bind_ip_all
+          echo "Started MongoDB (rs0) on 127.0.0.1:27017"
+
+      - name: Start Redis
+        run: |
+          docker run -d --name ci-redis -p 6379:6379 \
+            redis:7.4.12-alpine
+          echo "Started Redis on 127.0.0.1:6379"
+
+      - name: Initiate replica set and wait for PRIMARY
+        run: |
+          for i in $(seq 1 30); do
+            if docker exec ci-mongo mongosh --quiet --eval 'db.adminCommand({ ping: 1 }).ok' >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          docker exec ci-mongo mongosh --quiet --eval '
+            try { rs.status(); } catch (e) {
+              if (e.code === 94) {
+                const r = rs.initiate({ _id: "rs0", members: [{ _id: 0, host: "127.0.0.1:27017" }] });
+                if (r.ok !== 1) { printjson(r); quit(1); }
+              } else { throw e; }
+            }
+          '
+          for i in $(seq 1 60); do
+            state=$(docker exec ci-mongo mongosh --quiet --eval 'try { rs.status().myState; } catch (e) { print(0); }' 2>/dev/null || echo 0)
+            if [ "$state" = "1" ]; then
+              echo "MongoDB replica set rs0 is PRIMARY"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::rs0 did not become PRIMARY"
+          docker exec ci-mongo mongosh --quiet --eval 'rs.status()' || true
+          exit 1
+
+      - name: Generate throwaway APP_KEY
+        run: echo "APP_KEY=$(php artisan key:generate --show)" >> "$GITHUB_ENV"
+
+      - name: Print service status
+        run: |
+          echo "Services started: MongoDB (rs0), Redis"
+          docker exec ci-mongo mongosh --quiet --eval 'print("rs0 state: " + rs.status().myState + " (" + rs.status().members[0].stateStr + ")")'
+          docker exec ci-redis redis-cli ping
+
+      - name: Set up Node
+        uses: actions/setup-node@v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build frontend assets
+        run: npm run build
+
+      - name: Run Pest
+        run: php artisan test --fail-on-empty-test-suite
+
+      - name: Tear down
+        if: always()
+        run: docker rm -f ci-mongo ci-redis || true
+
+  # +----------------------------------------------------------+
+  # | CI STATUS (aggregator)                                   |
+  # | Fail if any needed job is not success. Only required.    |
+  # +----------------------------------------------------------+
   ci-status:
     name: CI status
     if: always()
-    needs: [shell, compose, commits, gitleaks]
+    needs: [quality, security, compliance-spec, verification]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -148,11 +270,12 @@ jobs:
         run: |
           {
             echo "### Not run yet"
-            echo "- Pint, Larastan, tests, Docker build: no Laravel app yet."
+            echo "- Pint, Docker build: not yet implemented."
           } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Verify all required jobs succeeded
         run: |
-          for result in "${{ needs.shell.result }}" "${{ needs.compose.result }}" "${{ needs.commits.result }}" "${{ needs.gitleaks.result }}"; do
+          for result in "${{ needs.quality.result }}" "${{ needs.security.result }}" "${{ needs.compliance-spec.result }}" "${{ needs.verification.result }}"; do
             if [ "$result" != "success" ]; then
               echo "::error::A required job did not succeed (result: $result)"
               exit 1

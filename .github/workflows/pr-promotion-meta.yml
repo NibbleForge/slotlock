@@ -27,21 +27,25 @@ jobs:
           label_from_prefix() {
             # Strip a leading user/owner segment (e.g. kryss/chore/...) so
             # personal branch prefixes still resolve to a type label.
+            # Also strip a ticket segment (e.g. SLK-123) so branches like
+            # kryss/SLK-123/fix-foo resolve to a type label.
             local branch="$1"
             case "$branch" in
               */*/*) branch="${branch#*/}" ;;
             esac
+            # Drop any segment that is a ticket key (PROJECT-number).
+            branch="$(printf '%s\n' "$branch" | sed -E 's#(^|/)[A-Z]{2,}-[0-9]+(/|$)#/#g; s#^/##; s#/$##')"
             case "$branch" in
-              feat/*|feature/*) echo "Feature" ;;
-              fix/*|bugfix/*) echo "Bug" ;;
-              hotfix/*) echo "Hotfix" ;;
-              docs/*) echo "Documentation" ;;
-              refactor/*) echo "Refactor" ;;
-              chore/*) echo "Chore" ;;
-              test/*|tests/*) echo "Test" ;;
-              perf/*) echo "Performance" ;;
-              security/*) echo "Security" ;;
-              ci/*|workflow/*) echo "CI" ;;
+              feat/*|feature/*|feat-*|feature-*) echo "Feature" ;;
+              fix/*|bugfix/*|fix-*|bugfix-*) echo "Bug" ;;
+              hotfix/*|hotfix-*) echo "Hotfix" ;;
+              docs/*|docs-*) echo "Documentation" ;;
+              refactor/*|refactor-*) echo "Refactor" ;;
+              chore/*|chore-*) echo "Chore" ;;
+              test/*|tests/*|test-*|tests-*) echo "Test" ;;
+              perf/*|perf-*) echo "Performance" ;;
+              security/*|security-*) echo "Security" ;;
+              ci/*|workflow/*|ci-*|workflow-*) echo "CI" ;;
               *) echo "" ;;
             esac
           }

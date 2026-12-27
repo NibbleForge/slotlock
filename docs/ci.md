@@ -6,12 +6,28 @@ This document describes the GitHub Actions workflow in `.github/workflows/ci.yml
 
 | Job id | Display name | Purpose | Required? |
 |---|---|---|---|
-| `shell` | Shell scripts | Shell syntax check, ShellCheck, preflight tests | No (covered by `ci-status`) |
-| `compose` | Compose config | Compose configuration validation | No (covered by `ci-status`) |
-| `commits` | Commit format | Commit message format and Jira branch-link smoke test | No (covered by `ci-status`) |
+| `quality` | Quality | Shell syntax check, ShellCheck, preflight tests | No (covered by `ci-status`) |
+| `security` | Security | Gitleaks secret scan | No (covered by `ci-status`) |
+| `compliance-spec` | Compliance & Spec | Config contract test, Compose validation, commit format, Jira smoke test | No (covered by `ci-status`) |
+| `verification` | Verification | Pest against MongoDB replica set rs0 and Redis | No (covered by `ci-status`) |
 | `ci-status` | CI status | Aggregate status job; fails if any needed job is not `success` | Yes (only this job is a required check) |
 
-Only `ci-status` is made a required check in branch protection. SLK-19 and SLK-30 add their jobs to the `ci-status` needs list; they are not required checks on their own.
+Only `ci-status` is made a required check in branch protection.
+
+## Job graph
+
+```mermaid
+flowchart LR
+    Q[Quality] --> CS[CI status]
+    S[Security] --> CS
+    C[Compliance & Spec] --> CS
+    V[Verification] --> CS
+```
+
+## Static analysis
+
+PHPStan (via Larastan) runs in the `verification` job and locally via `composer run analyse`.
+Config: `phpstan.neon.dist` (level 5, `app/` only).
 
 ## How to add a job
 
