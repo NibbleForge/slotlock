@@ -166,5 +166,6 @@ it('does not expose connection credentials when refusing a URI', function (): vo
         return;
     }
 
+    /** @var \Tests\TestCase $this */
     $this->fail('Expected the unsafe URI to be refused.');
 });
