@@ -164,6 +164,9 @@ jobs:
           mkdir -p bootstrap/cache storage/framework/cache storage/framework/sessions storage/framework/views storage/framework/testing
           composer install --no-interaction --prefer-dist
 
+      - name: Run PHPStan
+        run: composer run analyse -- --error-format=github --no-progress
+
       - name: Start MongoDB (replica set rs0)
         run: |
           docker run -d --name ci-mongo -p 27017:27017 \
@@ -241,7 +244,7 @@ jobs:
         run: |
           {
             echo "### Not run yet"
-            echo "- Pint, Larastan, Docker build: not yet implemented."
+            echo "- Pint, Docker build: not yet implemented."
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Verify all required jobs succeeded

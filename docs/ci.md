@@ -14,6 +14,11 @@ This document describes the GitHub Actions workflow in `.github/workflows/ci.yml
 
 Only `ci-status` is made a required check in branch protection.
 
+## Static analysis
+
+PHPStan (via Larastan) runs in the `verification` job and locally via `composer run analyse`.
+Config: `phpstan.neon.dist` (level 5, `app/` only).
+
 ## How to add a job
 
 1. Add the job to `.github/workflows/ci.yml` with `timeout-minutes: 10`.
