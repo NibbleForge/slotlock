@@ -27,7 +27,8 @@ flowchart LR
 ## Static analysis
 
 PHPStan (via Larastan) runs in the `verification` job and locally via `composer run analyse`.
-Config: `phpstan.neon.dist` (level 5, `app/` only).
+Config: `phpstan.neon.dist` (level 5, paths `app/`, `config/`, `database/`, `routes/`, `tests/`).
+Pint runs locally via `composer run lint`.
 
 ## How to add a job
 
