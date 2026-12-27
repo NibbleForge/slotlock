@@ -5,6 +5,8 @@ RUN apt-get update && apt-get install -y build-essential git unzip libssl-dev \
  && docker-php-ext-enable mongodb redis \
  && rm -rf /var/lib/apt/lists/*
 
+RUN docker-php-ext-install pcntl posix
+
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 COPY --from=node:22-bookworm-slim /usr/local/bin/node /usr/local/bin/node
 COPY --from=node:22-bookworm-slim /usr/local/lib/node_modules /usr/local/lib/node_modules
