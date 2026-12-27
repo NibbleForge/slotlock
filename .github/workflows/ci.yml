@@ -155,7 +155,7 @@ jobs:
 
       - name: Install dependencies
         run: |
-          mkdir -p bootstrap/cache
+          mkdir -p bootstrap/cache storage/framework/cache storage/framework/sessions storage/framework/views storage/framework/testing
           composer install --no-interaction --prefer-dist
 
       - name: Start MongoDB (replica set rs0)
