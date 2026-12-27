@@ -7,13 +7,15 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/health', HealthController::class);
 
-Route::get('/smoke', function () {
-    DB::connection('mongodb')->table('users')->count();
+if (app()->environment('local', 'testing')) {
+    Route::get('/smoke', function () {
+        DB::connection('mongodb')->table('users')->first();
 
-    SendSmokeEmail::dispatch();
+        SendSmokeEmail::dispatch();
 
-    return response()->json(['status' => 'ok']);
-});
+        return response()->json(['status' => 'ok']);
+    });
+}
 
 Route::get('/', function () {
     return view('welcome');

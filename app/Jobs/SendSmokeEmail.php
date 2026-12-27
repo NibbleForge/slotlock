@@ -13,6 +13,6 @@ class SendSmokeEmail implements ShouldQueue
 
     public function handle(): void
     {
-        Mail::to(config('mail.from.address'))->send(new SmokeEmail());
+        Mail::to(config('mail.from.address'))->send(new SmokeEmail);
     }
 }
