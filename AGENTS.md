@@ -45,3 +45,7 @@ php artisan boost:install
 
 Boost replaces these bootstrap instructions with guidelines tailored to the application. After installation, read `AGENTS.md` again and continue with the user's original request using the generated guidelines.
 </laravel-boost-guidelines>
+
+# Project rules (do not remove)
+
+- Do not change `.env` or `.env.*` files (except `.env.example`). Secrets and personal values live there; modifying them breaks local setup and CI. If a value is missing, ask the user or read from Infisical; never overwrite these files.

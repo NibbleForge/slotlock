@@ -354,6 +354,14 @@ gh pr create \
 
 Run this after Step 5 (the PR exists and the branch is pushed). Do not run it on a branch with no ticket key.
 
+Before any Jira action in this step, run this command first to load Jira creds from Infisical (do not print or reveal any secret value):
+
+```bash
+infisical run --env=dev -- docker compose up -d --force-recreate
+```
+
+Then use Jira creds from Infisical for the ticket link. If Jira creds are not in Infisical, read them from `.env` (`JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN`) without printing or exposing them.
+
 ```bash
 set -e
 BRANCH=$(git branch --show-current)
@@ -401,7 +409,7 @@ Use the `atlassian` server for both actions.
 
 #### Path 2: Jira REST API fallback (via Infisical or env vars)
 
-If no Jira tool is available, fetch the Jira credentials from Infisical first (preferred), or use `JIRA_BASE_URL`, `JIRA_EMAIL`, and `JIRA_API_TOKEN` if already set in the environment (set `BRANCH`, `TICKET_KEY`, `BRANCH_URL`, `PR_URL`, and `PR_NUMBER` first if this is a new shell):
+If no Jira tool is available, the Infisical command above has already run. Fetch the Jira credentials from Infisical first (preferred). If they are not in Infisical, read them from `.env` (`JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN`). Never print or expose secret values (set `BRANCH`, `TICKET_KEY`, `BRANCH_URL`, `PR_URL`, and `PR_NUMBER` first if this is a new shell):
 
 ```bash
 set -e
@@ -415,9 +423,17 @@ fi
 if [ -z "${JIRA_API_TOKEN:-}" ]; then
   JIRA_API_TOKEN=$(infisical secrets get JIRA_API_TOKEN --plain --silent --env="${INFISICAL_ENV:-dev}" 2>/dev/null) || true
 fi
-: "${JIRA_BASE_URL:?missing JIRA_BASE_URL (not in env and not in Infisical)}"
-: "${JIRA_EMAIL:?missing JIRA_EMAIL (not in env and not in Infisical)}"
-: "${JIRA_API_TOKEN:?missing JIRA_API_TOKEN (not in env and not in Infisical)}"
+# If Infisical has no Jira creds, fall back to .env (do not print secrets).
+if [ -z "${JIRA_BASE_URL:-}" ] || [ -z "${JIRA_EMAIL:-}" ] || [ -z "${JIRA_API_TOKEN:-}" ]; then
+  if [ -f .env ]; then
+    [ -z "${JIRA_BASE_URL:-}" ] && JIRA_BASE_URL=$(grep -E '^JIRA_BASE_URL=' .env | head -n1 | cut -d= -f2-)
+    [ -z "${JIRA_EMAIL:-}" ] && JIRA_EMAIL=$(grep -E '^JIRA_EMAIL=' .env | head -n1 | cut -d= -f2-)
+    [ -z "${JIRA_API_TOKEN:-}" ] && JIRA_API_TOKEN=$(grep -E '^JIRA_API_TOKEN=' .env | head -n1 | cut -d= -f2-)
+  fi
+fi
+: "${JIRA_BASE_URL:?missing JIRA_BASE_URL (not in env, not in Infisical, not in .env)}"
+: "${JIRA_EMAIL:?missing JIRA_EMAIL (not in env, not in Infisical, not in .env)}"
+: "${JIRA_API_TOKEN:?missing JIRA_API_TOKEN (not in env, not in Infisical, not in .env)}"
 # 2a. Link the branch URL.
 curl -sS -f -X POST \
   -H "Content-Type: application/json" \
