@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/health', HealthController::class);
 
 Route::get('/smoke', function () {
-    DB::connection('mongodb')->getCollection('users')->countDocuments([]);
+    DB::connection('mongodb')->table('users')->count();
 
     SendSmokeEmail::dispatch();
 

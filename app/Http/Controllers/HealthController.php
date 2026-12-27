@@ -24,7 +24,7 @@ class HealthController
     private function mongoStatus(): string
     {
         try {
-            DB::connection('mongodb')->getCollection('_health')->countDocuments([]);
+            DB::connection('mongodb')->table('_health')->count();
 
             return 'ok';
         } catch (\Throwable) {
