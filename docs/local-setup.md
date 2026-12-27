@@ -137,6 +137,40 @@ infisical run --env=dev -- docker compose up -d --force-recreate
 
 Recreate the containers so they read the Infisical values at start. Edit secrets only in Infisical. Do not edit them in Render; the Infisical-to-Render sync is one-way.
 
+## Reset and seed safety
+
+Database reset and seed operations are for local development and testing only.
+Never run these operations against staging, production, or other non-local
+databases, regardless of whether configuration is supplied through Infisical
+or the `.env` fallback.
+
+The shared `App\Support\LocalDatabaseGuard` allows these operations only when
+all of the following conditions are met:
+
+- The application environment is `local` or `testing`.
+- The target database connection uses the `mongodb` driver.
+- The MongoDB URI uses the `mongodb://` scheme.
+- Every host in the URI is one of `mongo`, `127.0.0.1`, or `localhost`.
+- The MongoDB URI is present and valid.
+
+URIs using `mongodb+srv://`, non-allowlisted hosts, or invalid configuration
+are refused. If a URI contains multiple hosts, every host must be allowlisted.
+
+On refusal, the operation exits with a non-zero status before performing
+database writes. The error identifies the failed condition without exposing
+the connection URI or credentials.
+
+There is no force override for this guard. Laravel's built-in `--force` option
+does not bypass it.
+
+The existing `DatabaseSeeder` calls the guard before creating seed data.
+Future reset, seed, and other destructive commands must call the same guard
+before performing any database operations.
+
+This guard helps prevent accidental use of non-local configuration. Always
+verify the intended database separately before performing destructive
+operations.
+
 ## See also
 
 - `README.md` — "Getting started" and "Configuration and secrets"
