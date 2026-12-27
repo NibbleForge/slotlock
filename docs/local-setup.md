@@ -187,6 +187,14 @@ If you later add a bind mount for live reload, add `:z` to that mount on SELinux
 
 Keep the repo inside the WSL filesystem (not `/mnt/c`) and run `./scripts/preflight.sh` before `docker compose up -d --wait`.
 
+### Apple Silicon (arm64)
+
+- Symptom: `image ... no matching manifest for linux/arm64`. Cause: a pinned image without an arm64 variant. Fix: confirm the pin with `docker buildx imagetools inspect <image>` (or `docker manifest inspect`); do not change the pin without a ticket — raise it with the team lead.
+- Symptom: `pecl install mongodb` or `redis` fails to compile. Cause: missing build tooling in the image. Fix: the `Dockerfile` installs `build-essential` and `libssl-dev` before `pecl install`; keep those lines and rebuild with `--no-cache`.
+- Symptom: `npm ci` fails on a native module. Fix: rebuild with `--no-cache` and confirm Node 22 is used (`node:22-bookworm-slim` base for the copied binaries).
+
+On the reference Linux machine, `mongo:8.0.40` and `redis:7.4.12-alpine` were confirmed to publish `linux/arm64/v8` manifests. `axllent/mailpit:v1.31.0` could not be confirmed here because registry access was blocked; verify it on a machine with network access before relying on it for Apple Silicon.
+
 ## See also
 
 - `README.md` — "Getting started" and "Configuration and secrets"
