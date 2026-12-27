@@ -179,6 +179,14 @@ The dev stack does not bind-mount application code; the image copies it at build
 
 If you later add a bind mount for live reload, add `:z` to that mount on SELinux systems and pass `USER_UID`/`USER_GID` as build args so the container user matches the host user. Symptom of a missing label: `Permission denied` on `storage/` and an AVC denial in `ausearch -m avc`. Symptom of a UID mismatch: `Permission denied` writing `storage/` or `bootstrap/cache/` with no AVC denial.
 
+### Windows / WSL2
+
+- Symptom: `preflight.sh` fails with `$'\r': command not found` or `bad interpreter`. Cause: CRLF line endings. Fix: `git config --global core.autocrlf true` (Windows) or `sed -i 's/\r$//' scripts/preflight.sh`, then re-checkout; `.gitattributes` already forces LF for `*.sh`, `Dockerfile`, and compose files.
+- Symptom: very slow builds or file-watching errors. Cause: repo lives under `/mnt/c`. Fix: clone into the WSL filesystem (`~/slotlock`) and run all commands there.
+- Symptom: `docker: command not found` inside WSL. Fix: enable WSL integration for the distro in Docker Desktop (Settings -> Resources -> WSL Integration).
+
+Keep the repo inside the WSL filesystem (not `/mnt/c`) and run `./scripts/preflight.sh` before `docker compose up -d --wait`.
+
 ## See also
 
 - `README.md` — "Getting started" and "Configuration and secrets"
