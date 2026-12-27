@@ -171,6 +171,14 @@ This guard helps prevent accidental use of non-local configuration. Always
 verify the intended database separately before performing destructive
 operations.
 
+## Platform notes
+
+### Linux / Fedora (SELinux)
+
+The dev stack does not bind-mount application code; the image copies it at build time (`COPY . .`). Because of this, SELinux `:z` labels and host UID/GID build args are not needed, and `storage/` and `bootstrap/cache` are owned by the `app` user (uid 1000) inside the image.
+
+If you later add a bind mount for live reload, add `:z` to that mount on SELinux systems and pass `USER_UID`/`USER_GID` as build args so the container user matches the host user. Symptom of a missing label: `Permission denied` on `storage/` and an AVC denial in `ausearch -m avc`. Symptom of a UID mismatch: `Permission denied` writing `storage/` or `bootstrap/cache/` with no AVC denial.
+
 ## See also
 
 - `README.md` — "Getting started" and "Configuration and secrets"
