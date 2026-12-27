@@ -1,0 +1,32 @@
+name: Quality
+
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  quality:
+    name: Quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Check shell syntax
+        run: sh -n scripts/preflight.sh
+
+      - name: Run ShellCheck
+        run: shellcheck scripts/preflight.sh tests/preflight.test.sh tests/config-contract.test.sh
+
+      - name: Test preflight behavior
+        run: sh tests/preflight.test.sh
