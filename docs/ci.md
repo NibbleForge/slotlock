@@ -14,6 +14,16 @@ This document describes the GitHub Actions workflow in `.github/workflows/ci.yml
 
 Only `ci-status` is made a required check in branch protection.
 
+## Job graph
+
+```mermaid
+flowchart LR
+    Q[Quality] --> CS[CI status]
+    S[Security] --> CS
+    C[Compliance & Spec] --> CS
+    V[Verification] --> CS
+```
+
 ## Static analysis
 
 PHPStan (via Larastan) runs in the `verification` job and locally via `composer run analyse`.
