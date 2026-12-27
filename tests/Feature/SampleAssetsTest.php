@@ -1,7 +1,9 @@
 <?php
 
+use Tests\TestCase;
+
 it('renders the asset sample page', function () {
-    /** @var \Tests\TestCase $this */
+    /** @var TestCase $this */
     $this->get('/sample')
         ->assertOk()
         ->assertSee('Tailwind works')

@@ -1,6 +1,7 @@
 <?php
 
 use App\Support\LocalDatabaseGuard;
+use Tests\TestCase;
 
 it('allows safe local MongoDB configurations', function (
     string $environment,
@@ -166,6 +167,6 @@ it('does not expose connection credentials when refusing a URI', function (): vo
         return;
     }
 
-    /** @var \Tests\TestCase $this */
+    /** @var TestCase $this */
     $this->fail('Expected the unsafe URI to be refused.');
 });
