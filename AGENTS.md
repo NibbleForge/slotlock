@@ -49,6 +49,7 @@ Boost replaces these bootstrap instructions with guidelines tailored to the appl
 # Project rules (do not remove)
 
 - Do not change `.env` or `.env.*` files (except `.env.example`). Secrets and personal values live there; modifying them breaks local setup and CI. If a value is missing, ask the user or read from Infisical; never overwrite these files.
+- Never reveal, print, or expose secret values (tokens, passwords, API keys, credentials) in chat, logs, commits, or PR content. Read secrets from Infisical or env vars without echoing them. If a secret is exposed, stop and tell the user to rotate it.
 
 # PR body rules (do not remove)
 
