@@ -1,0 +1,43 @@
+version: '1.1'
+
+# PR summary: keep the author's description and append Kody's summary at the end.
+summary:
+    generatePRSummary: true
+    customInstructions: ''
+    behaviourForExistingDescription: 'concatenate'
+    behaviourForNewCommits: 'none'
+
+ignorePaths:
+    - 'vendor/**'
+    - 'node_modules/**'
+    - 'composer.lock'
+    - 'package-lock.json'
+    - '.env'
+    - '.env.*'
+    - 'storage/**'
+    - 'bootstrap/cache/**'
+
+baseBranches: []
+
+reviewOptions:
+    security: true
+    code_style: true
+    kody_rules: true
+    refactoring: true
+    error_handling: true
+    maintainability: true
+    potential_issues: true
+    documentation_and_comments: true
+    performance_and_optimization: true
+    bug: true
+    cross_file: true
+
+suggestionControl:
+    severityLevelFilter: 'medium'
+    applyFiltersToKodyRules: false
+
+ignoredTitleKeywords: []
+
+automatedReviewActive: true
+pullRequestApprovalActive: false
+isRequestChangesActive: false
