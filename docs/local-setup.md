@@ -69,7 +69,7 @@ Service hostname note: `mongo`, `redis`, and `mailpit` resolve inside the Docker
 If you run PHP or Artisan directly on your host machine, do not use the service names. Use `127.0.0.1` instead. `127.0.0.1` means your own machine:
 
 ```dotenv
-MONGODB_URI=mongodb://127.0.0.1:27017/slotlock?replicaSet=rs0&directConnection=true
+MONGODB_URI=mongodb://127.0.0.1:27018/slotlock?replicaSet=rs0&directConnection=true
 REDIS_HOST=127.0.0.1
 MAIL_HOST=127.0.0.1
 ```
@@ -129,7 +129,7 @@ docker compose up -d --force-recreate
 Confirm the MongoDB replica set is `PRIMARY`:
 
 ```bash
-docker compose exec mongo mongosh --quiet --eval "db.hello().isWritablePrimary"
+sh scripts/compose.sh exec -T mongo mongosh --quiet --eval "db.hello().isWritablePrimary"
 ```
 
 Expected output: `true`.
@@ -137,7 +137,7 @@ Expected output: `true`.
 Run the transaction proof tests inside the app container:
 
 ```bash
-docker compose exec app php artisan test --filter=MongoTransaction
+sh scripts/compose.sh exec -T app php artisan test --filter=MongoTransaction
 ```
 
 Expected result: the commit, rollback, and UTC round-trip tests pass.
@@ -155,39 +155,45 @@ infisical run --env=dev -- docker compose up -d --force-recreate
 
 Recreate the containers so they read the Infisical values at start. Edit secrets only in Infisical. Do not edit them in Render; the Infisical-to-Render sync is one-way.
 
-## Reset and seed safety
+## Reset and seed
 
-Database reset and seed operations are for local development and testing only.
-Never run these operations against staging, production, or other non-local
-databases, regardless of whether configuration is supplied through Infisical
-or the `.env` fallback.
+Once the local Compose stack is healthy, apply the [provisional indexes](mongodb-indexes.md) and seed the fixtures.
 
-The shared `App\Support\LocalDatabaseGuard` allows these operations only when
-all of the following conditions are met:
+```bash
+sh scripts/compose.sh exec -T app php artisan slotlock:indexes --no-interaction
+sh scripts/compose.sh exec -T app php artisan db:seed --no-interaction
+```
 
-- The application environment is `local` or `testing`.
-- The target database connection uses the `mongodb` driver.
-- The MongoDB URI uses the `mongodb://` scheme.
-- Every host in the URI is one of `mongo`, `127.0.0.1`, or `localhost`.
-- The MongoDB URI is present and valid.
+Use the same secret source as startup. The wrapper auto-detects Infisical or the local `.env` file. Use the same `SECRETS_SOURCE` override if you set one at startup. On PowerShell, replace `sh scripts/compose.sh` with `./scripts/compose.ps1`.
 
-URIs using `mongodb+srv://`, non-allowlisted hosts, or invalid configuration
-are refused. If a URI contains multiple hosts, every host must be allowlisted.
+The following command restores just the fixtures, including on an empty local database.
 
-On refusal, the operation exits with a non-zero status before performing
-database writes. The error identifies the failed condition without exposing
-the connection URI or credentials.
+```bash
+sh scripts/compose.sh exec -T app php artisan slotlock:reset-fixtures --no-interaction
+```
 
-There is no force override for this guard. Laravel's built-in `--force` option
-does not bypass it.
+The seed and reset paths ensure the indexes exist before writing documents. The reset replaces only the reserved fixture IDs carrying the SLK-20 fixture marker. It preserves collections, indexes, and unrelated data. All fixture document writes use a replica-set transaction. An ID, email, slug, or reference collision with unrelated data aborts the transaction. An earlier index build can remain in place after a fixture write fails.
 
-The existing `DatabaseSeeder` calls the guard before creating seed data.
-Future reset, seed, and other destructive commands must call the same guard
-before performing any database operations.
+### Fixture dataset
 
-This guard helps prevent accidental use of non-local configuration. Always
-verify the intended database separately before performing destructive
-operations.
+The dataset contains two spaces, eight bookings across all five statuses, one maintenance block, two guest customers, and an inactive administrator and operator with no usable credentials. Prices are synthetic PHP amounts in minor units. The spaces use `Asia/Manila` operating hours. The daily studio booking on March 16 covers 09:00–17:00 local time, or 01:00–09:00 UTC.
+
+Use **2027-03-15 01:00 UTC** to evaluate the fixed fixture dates. At that instant, the pending meeting-room booking still holds its slot. It expires at **03:00 UTC on March 15**, capped by its booking start. Actual clock-based availability releases that hold when the clock reaches the recorded expiry. Reseeding restores the same dates.
+
+On March 18, two approved studio bookings occupy 09:00–10:00 and 11:00–12:00 local time. With a 60-minute after-buffer and a 30-minute before-buffer, their 60-minute gap satisfies the maximum applicable buffer. An additive calculation would require 90 minutes. The zero-buffer meeting room also has back-to-back fixtures that share a boundary.
+
+### Safety and limits
+
+The supported commands invoke `App\Support\LocalDatabaseGuard` before any database operation. They require the `mongodb` driver, a valid single-endpoint `mongodb://` URI targeting `mongo`, `127.0.0.1`, or `localhost`, and a database name that matches the application environment.
+
+| Application environment | Required database |
+| --- | --- |
+| `local` | `slotlock` |
+| `testing` | `slotlock_test` |
+
+The commands select the database from the Laravel connection configuration and connect directly to the allowlisted endpoint. The host check assumes the endpoint is a trusted local MongoDB instance. A proxy or tunnel can make a remote service appear local. Guard refusals produce a nonzero exit and a credential-free message. The dedicated commands have no force option, and Laravel's `db:seed --force` still runs the same guard.
+
+Use `slotlock:reset-fixtures` for fixture maintenance. Laravel's `db:wipe`, `migrate:fresh`, `migrate:refresh`, and `migrate:reset` retain their framework behavior outside this fixture workflow. In particular, `migrate:fresh --seed` can wipe collections before reaching the seeder guard. Direct MongoDB deletion and `docker compose down --volumes` also operate outside the guard.
 
 ## Platform notes
 

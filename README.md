@@ -59,7 +59,7 @@ The stack runs three authentication-free services for local development only. Al
 
 | Service | Image | Host endpoint | Compose endpoint |
 |---|---|---|---|
-| MongoDB | `mongo:8.0.40` | `127.0.0.1:27017` | `mongo:27017` |
+| MongoDB | `mongo:8.0.40` | `127.0.0.1:27018` | `mongo:27017` |
 | Redis | `redis:7.4.12-alpine` | `127.0.0.1:6379` | `redis:6379` |
 | Mailpit | `axllent/mailpit:v1.31.0` | SMTP `127.0.0.1:1025`, UI [http://127.0.0.1:8025](http://127.0.0.1:8025) | SMTP `mailpit:1025` |
 
@@ -71,7 +71,7 @@ docker compose exec -T redis redis-cli ping
 ```
 
 - Compose clients use `mongodb://mongo:27017/slotlock?replicaSet=rs0`.
-- Host clients use `mongodb://127.0.0.1:27017/slotlock?replicaSet=rs0&directConnection=true`.
+- Host clients use `mongodb://127.0.0.1:27018/slotlock?replicaSet=rs0&directConnection=true`.
 - Configure local email with `MAIL_MAILER=smtp`, `MAIL_PORT=1025`, and `MAIL_HOST=mailpit` on the Compose network or `MAIL_HOST=127.0.0.1` on the host.
 
 Run `docker compose stop` to stop the containers or `docker compose down` to remove the containers and network. Both preserve the project-scoped `mongo-data` volume. Adding `--volumes` to `down` deletes that volume, including MongoDB documents and replica set metadata.
@@ -79,6 +79,8 @@ Run `docker compose stop` to stop the containers or `docker compose down` to rem
 ### Application setup
 
 PHP 8.4, Laravel 13, and Node.js 22 LTS are the approved versions. The application runs with `docker compose up -d --wait` (app service waits on healthy mongo/redis) or `php artisan serve`. Generate `APP_KEY` with `php artisan key:generate --show` and store it in Infisical in all three environments (`dev`, `staging`, `prod`); for local-only use, put it in `.env` (never commit). The app uses the [SLK-15 configuration contract](docs/configuration.md) with Infisical or the [local fallback](docs/local-setup.md). See the [Husky guide](docs/husky.md) for hook setup.
+
+Use the [local reset and seed workflow](docs/local-setup.md#reset-and-seed) to install the provisional indexes, seed the demo data, or restore the fixtures.
 
 #### Frontend dev server
 
