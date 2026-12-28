@@ -124,6 +124,24 @@ A running container does not get a new value. Change the value in `.env` first. 
 docker compose up -d --force-recreate
 ```
 
+## Verify the replica set and transaction proof
+
+Confirm the MongoDB replica set is `PRIMARY`:
+
+```bash
+docker compose exec mongo mongosh --quiet --eval "db.hello().isWritablePrimary"
+```
+
+Expected output: `true`.
+
+Run the transaction proof tests inside the app container:
+
+```bash
+docker compose exec app php artisan test --filter=MongoTransaction
+```
+
+Expected result: the commit, rollback, and UTC round-trip tests pass.
+
 ## Switch the future application services back to Infisical
 
 When you get Infisical access, use the main path again:
