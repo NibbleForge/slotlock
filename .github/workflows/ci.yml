@@ -186,6 +186,9 @@ jobs:
           mkdir -p bootstrap/cache storage/framework/cache storage/framework/sessions storage/framework/views storage/framework/testing
           composer install --no-interaction --prefer-dist
 
+      - name: Run Pint
+        run: composer run lint
+
       - name: Run PHPStan
         run: composer run analyse -- --error-format=github --no-progress
 
@@ -270,7 +273,7 @@ jobs:
         run: |
           {
             echo "### Not run yet"
-            echo "- Pint, Docker build: not yet implemented."
+            echo "- Docker build and dependency audits: added by follow-up steps in this ticket."
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Verify all required jobs succeeded

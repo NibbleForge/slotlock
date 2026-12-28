@@ -24,11 +24,11 @@ flowchart LR
     V[Verification] --> CS
 ```
 
-## Static analysis
+## Static analysis and style
 
-PHPStan (via Larastan) runs in the `verification` job and locally via `composer run analyse`.
-Config: `phpstan.neon.dist` (level 5, paths `app/`, `config/`, `database/`, `routes/`, `tests/`).
-Pint runs locally via `composer run lint`.
+- Pint runs in the `verification` job (`composer run lint`) and locally via `composer run lint`.
+- PHPStan (via Larastan) runs in the `verification` job and locally via `composer run analyse`.
+- Config: `phpstan.neon.dist` (level 5, paths `app/`, `config/`, `database/`, `routes/`, `tests/`).
 
 ## How to add a job
 
