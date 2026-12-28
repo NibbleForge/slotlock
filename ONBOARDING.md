@@ -161,37 +161,21 @@ The stack uses `mongo:8.0.40`, `redis:7.4.12-alpine`, and `axllent/mailpit:v1.31
 
 Implement the Laravel services with PHP 8.4, Laravel 13, and Node.js 22 LTS. Wire the MongoDB PHP extension and Laravel integration, the [SLK-15 app and worker contract](docs/configuration.md), and health-based startup dependencies for MongoDB and Redis. Generate a unique application key per environment after the app service exists. See the [local setup guide](docs/local-setup.md) for local key generation.
 
-#### Task D: Create indexes [SPRINT 0]
-
-MongoDB has no schema migrations in the SQL sense, so treat index creation as a versioned, repeatable step (Laravel MongoDB migrations with `Schema::create`/`index`, or an artisan command).
+#### Task D: Create indexes [EXISTS]
 
 ```bash
-docker compose exec app php artisan migrate
+sh scripts/compose.sh exec -T app php artisan slotlock:indexes --no-interaction
 ```
 
-Indexes to define at minimum (confirm names and fields against the project plan):
+The [provisional MongoDB index baseline](docs/mongodb-indexes.md) documents each index, its query, and how to inspect it. The booking-lock spike and ADR-008 will revisit the interval indexes.
 
-1. `bookings`: compound index on `space_id`, `start_utc`, `end_utc`, to make overlap queries fast.
-2. `bookings`: **unique** index on `reference_code` (guest checkout lookup).
-3. `bookings`: index on `status`.
-4. `blocked_periods`: compound index on `space_id`, `start_utc`, `end_utc`.
-5. `spaces`: whatever the listing queries need (for example `slug`, unique).
-
-If you store each booking's effective blocking window (start minus buffer, end plus buffer; see section 4.1), index `space_id`, `block_start_utc` and `block_end_utc` for the overlap query instead of, or in addition to, `start_utc` and `end_utc`.
-
-Verify:
+#### Task E: Seed test data [EXISTS]
 
 ```bash
-docker compose exec mongo mongosh slotlock --quiet --eval 'db.bookings.getIndexes()'
+sh scripts/compose.sh exec -T app php artisan db:seed --no-interaction
 ```
 
-#### Task E: Seed test data [SPRINT 0]
-
-```bash
-docker compose exec app php artisan db:seed
-```
-
-Seed at least: one admin user, two or three spaces (with different buffer times and hourly/daily pricing), a few sample bookings in different statuses, and one blocked period. Keep the seeder deterministic so tests and demos are reproducible.
+See [local reset and seed](docs/local-setup.md#reset-and-seed) for the fixture dataset, evaluation date, and guarded reset workflow.
 
 #### Task F: Document application startup [SPRINT 0]
 
@@ -324,7 +308,7 @@ These product and design choices change the lock design and the data model. Chec
 
 ### 4.3 Transaction sketch
 
-Pseudocode, not final code. Adapt it to the Laravel MongoDB package API. Each booking stores its effective window (`block_start_utc`, `block_end_utc`, which include its own buffers) so the overlap query is symmetrical.
+This historical sketch illustrates one serialization candidate. Its expanded-window buffer example predates [SLK-24](docs/project-plan.md#61-slk-24--booking-policy-decisions), which requires the maximum applicable adjacent buffer. The spike and ADR-008 will settle the query and storage representation.
 
 ```php
 function createBooking(string $spaceId, CarbonImmutable $startUtc, CarbonImmutable $endUtc, array $guest): Booking
@@ -651,8 +635,8 @@ docker compose down
 infisical run --env=dev -- docker compose up -d
 
 # App
-docker compose exec app php artisan migrate
-docker compose exec app php artisan db:seed
+sh scripts/compose.sh exec -T app php artisan slotlock:indexes --no-interaction
+sh scripts/compose.sh exec -T app php artisan db:seed --no-interaction
 docker compose exec app php artisan test
 
 # Quality
