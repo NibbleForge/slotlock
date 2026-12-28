@@ -3,12 +3,16 @@
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use MongoDB\BSON\UTCDateTime;
+use MongoDB\Laravel\Connection;
 
 beforeEach(function () {
-    DB::connection('mongodb')->getCollection('txn_probe')->deleteMany([]);
+    /** @var Connection $connection */
+    $connection = DB::connection('mongodb');
+    $connection->getCollection('txn_probe')->deleteMany([]);
 });
 
 it('commits a transaction that writes two documents', function () {
+    /** @var Connection $connection */
     $connection = DB::connection('mongodb');
 
     $connection->transaction(function () use ($connection) {
@@ -22,6 +26,7 @@ it('commits a transaction that writes two documents', function () {
 });
 
 it('rolls back a transaction when an exception is thrown', function () {
+    /** @var Connection $connection */
     $connection = DB::connection('mongodb');
 
     try {
@@ -39,6 +44,7 @@ it('rolls back a transaction when an exception is thrown', function () {
 });
 
 it('stores a non-utc datetime as the same instant in utc', function () {
+    /** @var Connection $connection */
     $connection = DB::connection('mongodb');
     $manila = Carbon::parse('2026-12-28 12:00:00', 'Asia/Manila');
 
