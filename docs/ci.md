@@ -10,6 +10,7 @@ This document describes the GitHub Actions workflow in `.github/workflows/ci.yml
 | `security` | Security | Gitleaks secret scan | No (covered by `ci-status`) |
 | `compliance-spec` | Compliance & Spec | Config contract test, Compose validation, commit format, Jira smoke test | No (covered by `ci-status`) |
 | `verification` | Verification | Pest against MongoDB replica set rs0 and Redis | No (covered by `ci-status`) |
+| `build` | Build | Docker image build (includes Composer install and Vite asset build) | No (covered by `ci-status`) |
 | `ci-status` | CI status | Aggregate status job; fails if any needed job is not `success` | Yes (only this job is a required check) |
 
 Only `ci-status` is made a required check in branch protection.
@@ -22,6 +23,7 @@ flowchart LR
     S[Security] --> CS
     C[Compliance & Spec] --> CS
     V[Verification] --> CS
+    B[Build] --> CS
 ```
 
 ## Static analysis and style
