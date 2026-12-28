@@ -10,7 +10,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 if (-not $ComposeArgs -or $ComposeArgs.Count -eq 0) {
-    Write-Error "Usage: ./scripts/compose.ps1 <docker compose args>`nExample: ./scripts/compose.ps1 up -d --wait"
+    [Console]::Error.WriteLine("Usage: ./scripts/compose.ps1 <docker compose args>`nExample: ./scripts/compose.ps1 up -d --wait")
     exit 2
 }
 
@@ -37,7 +37,7 @@ $useInfisical = $false
 $useEnv = $false
 if ($sourceMode -eq "infisical") {
     if (-not (Get-Command infisical -ErrorAction SilentlyContinue)) {
-        Write-Error "infisical CLI not found; install it or set SECRETS_SOURCE=env"
+        [Console]::Error.WriteLine("infisical CLI not found; install it or set SECRETS_SOURCE=env")
         exit 1
     }
     $useInfisical = $true
@@ -50,14 +50,14 @@ if ($sourceMode -eq "infisical") {
         $useEnv = $true
     } else {
         if ((Get-Command infisical -ErrorAction SilentlyContinue) -and (Test-Path ".infisical.json")) {
-            Write-Error "Infisical is configured but secrets could not be loaded, and no .env file was found. Run: infisical login, or create .env from .env.example."
+            [Console]::Error.WriteLine("Infisical is configured but secrets could not be loaded, and no .env file was found. Run: infisical login, or create .env from .env.example.")
         } else {
-            Write-Error "No Infisical session and no .env file found. Use Infisical (infisical login && infisical init) or create .env from .env.example."
+            [Console]::Error.WriteLine("No Infisical session and no .env file found. Use Infisical (infisical login && infisical init) or create .env from .env.example.")
         }
         exit 1
     }
 } else {
-    Write-Error "Unknown SECRETS_SOURCE: $sourceMode (use auto, infisical, or env)"
+    [Console]::Error.WriteLine("Unknown SECRETS_SOURCE: $sourceMode (use auto, infisical, or env)")
     exit 2
 }
 

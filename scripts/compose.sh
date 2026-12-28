@@ -15,7 +15,16 @@ source_mode="${SECRETS_SOURCE:-auto}"
 infisical_env="${INFISICAL_ENV:-dev}"
 compose_command="$1"
 
-force_recreate="${FORCE_RECREATE:-${INFISICAL_FORCE_RECREATE:-auto}}"
+force_recreate_raw="${FORCE_RECREATE:-${INFISICAL_FORCE_RECREATE:-auto}}"
+case "$force_recreate_raw" in
+  1|true|TRUE|True|yes|YES) force_recreate=1 ;;
+  0|false|FALSE|False|no|NO) force_recreate=0 ;;
+  auto|AUTO|"") force_recreate=auto ;;
+  *)
+    echo "Unknown FORCE_RECREATE: $force_recreate_raw (use 1/true, 0/false, or auto)" >&2
+    exit 2
+    ;;
+esac
 
 try_infisical() {
   command -v infisical >/dev/null 2>&1 || return 1
@@ -31,7 +40,7 @@ if [ "$source_mode" = "infisical" ]; then
   if [ "$force_recreate" = "auto" ]; then
     force_recreate=1
   fi
-  if [ "$force_recreate" -eq 1 ] 2>/dev/null && [ "$compose_command" = "up" ]; then
+  if [ "$force_recreate" = "1" ] && [ "$compose_command" = "up" ]; then
     set -- "$@" --force-recreate
   fi
   exec infisical run --silent --env="$infisical_env" -- docker compose "$@"
@@ -41,7 +50,7 @@ if [ "$source_mode" = "env" ]; then
   if [ "$force_recreate" = "auto" ]; then
     force_recreate=0
   fi
-  if [ "$force_recreate" -eq 1 ] 2>/dev/null && [ "$compose_command" = "up" ]; then
+  if [ "$force_recreate" = "1" ] && [ "$compose_command" = "up" ]; then
     set -- "$@" --force-recreate
   fi
   exec docker compose "$@"
@@ -56,7 +65,7 @@ if try_infisical; then
   if [ "$force_recreate" = "auto" ]; then
     force_recreate=1
   fi
-  if [ "$force_recreate" -eq 1 ] 2>/dev/null && [ "$compose_command" = "up" ]; then
+  if [ "$force_recreate" = "1" ] && [ "$compose_command" = "up" ]; then
     set -- "$@" --force-recreate
   fi
   exec infisical run --silent --env="$infisical_env" -- docker compose "$@"
@@ -66,7 +75,7 @@ if [ -f .env ]; then
   if [ "$force_recreate" = "auto" ]; then
     force_recreate=0
   fi
-  if [ "$force_recreate" -eq 1 ] 2>/dev/null && [ "$compose_command" = "up" ]; then
+  if [ "$force_recreate" = "1" ] && [ "$compose_command" = "up" ]; then
     set -- "$@" --force-recreate
   fi
   exec docker compose "$@"
