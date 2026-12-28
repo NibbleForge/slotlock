@@ -124,6 +124,24 @@ A running container does not get a new value. Change the value in `.env` first. 
 docker compose up -d --force-recreate
 ```
 
+## Verify the replica set and transaction proof
+
+Confirm the MongoDB replica set is `PRIMARY`:
+
+```bash
+docker compose exec mongo mongosh --quiet --eval "db.hello().isWritablePrimary"
+```
+
+Expected output: `true`.
+
+Run the transaction proof tests inside the app container:
+
+```bash
+docker compose exec app php artisan test --filter=MongoTransaction
+```
+
+Expected result: the commit, rollback, and UTC round-trip tests pass.
+
 ## Switch the future application services back to Infisical
 
 When you get Infisical access, use the main path again:
@@ -136,6 +154,64 @@ infisical run --env=dev -- docker compose up -d --force-recreate
 ```
 
 Recreate the containers so they read the Infisical values at start. Edit secrets only in Infisical. Do not edit them in Render; the Infisical-to-Render sync is one-way.
+
+## Reset and seed safety
+
+Database reset and seed operations are for local development and testing only.
+Never run these operations against staging, production, or other non-local
+databases, regardless of whether configuration is supplied through Infisical
+or the `.env` fallback.
+
+The shared `App\Support\LocalDatabaseGuard` allows these operations only when
+all of the following conditions are met:
+
+- The application environment is `local` or `testing`.
+- The target database connection uses the `mongodb` driver.
+- The MongoDB URI uses the `mongodb://` scheme.
+- Every host in the URI is one of `mongo`, `127.0.0.1`, or `localhost`.
+- The MongoDB URI is present and valid.
+
+URIs using `mongodb+srv://`, non-allowlisted hosts, or invalid configuration
+are refused. If a URI contains multiple hosts, every host must be allowlisted.
+
+On refusal, the operation exits with a non-zero status before performing
+database writes. The error identifies the failed condition without exposing
+the connection URI or credentials.
+
+There is no force override for this guard. Laravel's built-in `--force` option
+does not bypass it.
+
+The existing `DatabaseSeeder` calls the guard before creating seed data.
+Future reset, seed, and other destructive commands must call the same guard
+before performing any database operations.
+
+This guard helps prevent accidental use of non-local configuration. Always
+verify the intended database separately before performing destructive
+operations.
+
+## Platform notes
+
+### Linux / Fedora (SELinux)
+
+The dev stack does not bind-mount application code; the image copies it at build time (`COPY . .`). Because of this, SELinux `:z` labels and host UID/GID build args are not needed, and `storage/` and `bootstrap/cache` are owned by the `app` user (uid 1000) inside the image.
+
+If you later add a bind mount for live reload, add `:z` to that mount on SELinux systems and pass `USER_UID`/`USER_GID` as build args so the container user matches the host user. Symptom of a missing label: `Permission denied` on `storage/` and an AVC denial in `ausearch -m avc`. Symptom of a UID mismatch: `Permission denied` writing `storage/` or `bootstrap/cache/` with no AVC denial.
+
+### Windows / WSL2
+
+- Symptom: `preflight.sh` fails with `$'\r': command not found` or `bad interpreter`. Cause: CRLF line endings. Fix: `git config --global core.autocrlf true` (Windows) or `sed -i 's/\r$//' scripts/preflight.sh`, then re-checkout; `.gitattributes` already forces LF for `*.sh`, `Dockerfile`, and compose files.
+- Symptom: very slow builds or file-watching errors. Cause: repo lives under `/mnt/c`. Fix: clone into the WSL filesystem (`~/slotlock`) and run all commands there.
+- Symptom: `docker: command not found` inside WSL. Fix: enable WSL integration for the distro in Docker Desktop (Settings -> Resources -> WSL Integration).
+
+Keep the repo inside the WSL filesystem (not `/mnt/c`) and run `./scripts/preflight.sh` before `docker compose up -d --wait`.
+
+### Apple Silicon (arm64)
+
+- Symptom: `image ... no matching manifest for linux/arm64`. Cause: a pinned image without an arm64 variant. Fix: confirm the pin with `docker buildx imagetools inspect <image>` (or `docker manifest inspect`); do not change the pin without a ticket — raise it with the team lead.
+- Symptom: `pecl install mongodb` or `redis` fails to compile. Cause: missing build tooling in the image. Fix: the `Dockerfile` installs `build-essential` and `libssl-dev` before `pecl install`; keep those lines and rebuild with `--no-cache`.
+- Symptom: `npm ci` fails on a native module. Fix: rebuild with `--no-cache` and confirm Node 22 is used (`node:22-bookworm-slim` base for the copied binaries).
+
+On the reference Linux machine, `mongo:8.0.40` and `redis:7.4.12-alpine` were confirmed to publish `linux/arm64/v8` manifests. `axllent/mailpit:v1.31.0` could not be confirmed here because registry access was blocked; verify it on a machine with network access before relying on it for Apple Silicon.
 
 ## See also
 

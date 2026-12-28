@@ -186,6 +186,9 @@ jobs:
           mkdir -p bootstrap/cache storage/framework/cache storage/framework/sessions storage/framework/views storage/framework/testing
           composer install --no-interaction --prefer-dist
 
+      - name: Run Pint
+        run: composer run lint
+
       - name: Run PHPStan
         run: composer run analyse -- --error-format=github --no-progress
 
@@ -256,13 +259,86 @@ jobs:
         run: docker rm -f ci-mongo ci-redis || true
 
   # +----------------------------------------------------------+
+  # | BUILD                                                    |
+  # | Docker image build (includes asset build)                |
+  # +----------------------------------------------------------+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Build Docker image
+        run: docker build -t slotlock:ci .
+
+  # +----------------------------------------------------------+
+  # | AUDIT                                                    |
+  # | Dependency audit (fail on high/critical only)            |
+  # +----------------------------------------------------------+
+  audit:
+    name: Audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@2.41.0
+        with:
+          php-version: '8.4'
+          coverage: none
+
+      - name: Set up Node
+        uses: actions/setup-node@v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Audit Composer dependencies
+        run: |
+          set +e
+          composer audit --locked --format=json > /tmp/composer-audit.json
+          rc=$?
+          set -e
+          if [ ! -s /tmp/composer-audit.json ]; then
+            echo "::error::composer audit did not produce JSON (exit $rc)"
+            exit 1
+          fi
+          php -r '
+          $d = json_decode(file_get_contents("/tmp/composer-audit.json"), true);
+          if (!is_array($d)) { fwrite(STDERR, "Invalid composer audit JSON\n"); exit(1); }
+          $advisories = $d["advisories"] ?? [];
+          $bad = 0;
+          foreach ($advisories as $package => $items) {
+              foreach ((array) $items as $adv) {
+                  $severity = strtolower((string) ($adv["severity"] ?? "unknown"));
+                  $title = (string) ($adv["title"] ?? "advisory");
+                  $cve = (string) ($adv["cve"] ?? "");
+                  $id = $cve !== "" ? $cve : (string) ($adv["advisoryId"] ?? "");
+                  $label = $id !== "" ? " (" . $id . ")" : "";
+                  echo $package . ": " . $title . $label . " [severity=" . $severity . "]" . PHP_EOL;
+                  if (in_array($severity, ["high", "critical"], true)) { $bad = 1; }
+              }
+          }
+          if ($advisories === []) { echo "No Composer advisories." . PHP_EOL; }
+          if ($bad === 1) { fwrite(STDERR, "High or critical Composer advisories found." . PHP_EOL); exit(1); }
+          echo "No high or critical Composer advisories." . PHP_EOL;
+          '
+
+      - name: Audit npm dependencies
+        run: npm audit --audit-level=high
+
+  # +----------------------------------------------------------+
   # | CI STATUS (aggregator)                                   |
   # | Fail if any needed job is not success. Only required.    |
   # +----------------------------------------------------------+
   ci-status:
     name: CI status
     if: always()
-    needs: [quality, security, compliance-spec, verification]
+    needs: [quality, security, compliance-spec, verification, build, audit]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -270,12 +346,12 @@ jobs:
         run: |
           {
             echo "### Not run yet"
-            echo "- Pint, Docker build: not yet implemented."
+            echo "- No pending CI gates from SLK-19."
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Verify all required jobs succeeded
         run: |
-          for result in "${{ needs.quality.result }}" "${{ needs.security.result }}" "${{ needs.compliance-spec.result }}" "${{ needs.verification.result }}"; do
+          for result in "${{ needs.quality.result }}" "${{ needs.security.result }}" "${{ needs.compliance-spec.result }}" "${{ needs.verification.result }}" "${{ needs.build.result }}" "${{ needs.audit.result }}"; do
             if [ "$result" != "success" ]; then
               echo "::error::A required job did not succeed (result: $result)"
               exit 1

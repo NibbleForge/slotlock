@@ -86,6 +86,23 @@ services:
       MAIL_HOST: "${MAIL_HOST:-mailpit}"
       MAIL_PORT: "${MAIL_PORT:-1025}"
       MAIL_FROM_ADDRESS: "${MAIL_FROM_ADDRESS:-local@example.test}"
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(str_contains((@get_headers('http://127.0.0.1:8000/health') ?: [''])[0], '200') ? 0 : 1);"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    depends_on:
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    build: .
+    command: ["php", "artisan", "queue:work", "--sleep=3", "--tries=3", "--max-time=3600"]
+    restart: unless-stopped
+    environment: *slotlock-environment
     depends_on:
       mongo:
         condition: service_healthy
