@@ -6,7 +6,6 @@ use App\Models\User;
 use App\Support\LocalDatabaseGuard;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\DB;
 
 class DatabaseSeeder extends Seeder
 {
@@ -17,13 +16,7 @@ class DatabaseSeeder extends Seeder
      */
     public function run(LocalDatabaseGuard $guard): void
     {
-        $connection = DB::getDefaultConnection();
-
-        $guard->assertAllowed(
-            app()->environment(),
-            config("database.connections.{$connection}.driver"),
-            config("database.connections.{$connection}.dsn")
-        );
+        $guard->assertDefaultConnectionAllowed();
 
         // User::factory(10)->create();
 

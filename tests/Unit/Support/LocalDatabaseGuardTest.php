@@ -170,3 +170,24 @@ it('does not expose connection credentials when refusing a URI', function (): vo
     /** @var TestCase $this */
     $this->fail('Expected the unsafe URI to be refused.');
 });
+
+it('accepts required environment variables when all are present', function (): void {
+    $guard = new LocalDatabaseGuard;
+
+    $guard->assertRequiredEnvironment();
+})->throwsNoExceptions();
+
+it('exits when a required environment variable is missing', function (): void {
+    $script = implode(' ', [
+        'unset DB_CONNECTION;',
+        'php -r '.escapeshellarg(
+            'require "vendor/autoload.php"; (new App\\Support\\LocalDatabaseGuard)->assertRequiredEnvironment();'
+        ),
+        '2>&1',
+    ]);
+
+    exec($script, $output, $exitCode);
+
+    expect($exitCode)->toBe(1);
+    expect(implode("\n", $output))->toContain('Missing required variable: DB_CONNECTION');
+});
