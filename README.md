@@ -52,6 +52,9 @@ docker compose ps
 
 On Windows (PowerShell), free the ports first with `./scripts/kill-ports.ps1` (or `node scripts/kill-compose-ports.mjs`) before `docker compose up -d --wait`.
 
+Auto-select the secret source with the wrapper: `npm run docker:up` (or `sh scripts/compose.sh up -d --wait` / `./scripts/compose.ps1 up -d --wait`). It uses Infisical when `.infisical.json` is present and secrets load; otherwise it falls back to `.env`.
+On `up`, the wrapper adds `--force-recreate` by default when it uses Infisical (so rotated secrets are picked up); set `FORCE_RECREATE=0` to disable, or `FORCE_RECREATE=1` to force it on the `.env` path.
+
 The stack runs three authentication-free services for local development only. All published ports bind to IPv4 loopback.
 
 | Service | Image | Host endpoint | Compose endpoint |
