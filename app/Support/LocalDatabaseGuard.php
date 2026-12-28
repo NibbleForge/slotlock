@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use Illuminate\Support\Facades\DB;
 use MongoDB\Driver\Exception\Exception as MongoDriverException;
 use MongoDB\Driver\Manager;
 use RuntimeException;
@@ -98,7 +99,7 @@ class LocalDatabaseGuard
 
     public function assertDefaultConnectionAllowed(): void
     {
-        $connection = \Illuminate\Support\Facades\DB::getDefaultConnection();
+        $connection = DB::getDefaultConnection();
 
         $this->assertAllowed(
             app()->environment(),
