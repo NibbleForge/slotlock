@@ -6,7 +6,7 @@ compatibility: "Requires git and authenticated gh CLI (repo scope). Default base
 
 # Create a pull request
 
-Version: 1.21, updated 2026-12-19. If this file has no version line, you read a stale copy: stop and report it.
+Version: 1.22, updated 2026-12-28. If this file has no version line, you read a stale copy: stop and report it.
 
 ## Guardrails
 
@@ -67,18 +67,19 @@ Before Step 5 (push):
 
 - **Assignee:** default to the authenticated user. Resolve the login first with `gh api user --jq .login` and pass `--assignee <login>` (more reliable than `@me`, which some `gh` versions fail to resolve). If the user names another assignee, use that name instead. If resolution fails, skip assignee and report the skip.
 - **Reviewers:** default to the reviewers listed in `.github/CODEOWNERS` (e.g. `@NibbleForge/nibbleforge-devs`). Confirm with the user before adding. Use `--reviewer <name>` for each confirmed reviewer; skip if none confirmed and report the skip.
-- **Labels:** optional. Infer from the branch prefix only when it is clear. Strip a leading owner segment and any ticket segment (e.g. `SLK-123`) first, then match the remainder; a hyphen prefix (e.g. `fix-foo`) counts the same as a slash prefix:
-  - `feat/` or `feature/` (or `feat-`/`feature-`) -> `Feature`
+- **Labels:** optional. Infer from the branch line. First strip a leading owner segment and any ticket segment (e.g. `SLK-123`) from `<name>/SLK-<number>/sample-branch-line`. Then match the remaining words/prefix:
+  - `feat/` or `feature/` (or `feat-`/`feature-`, or words like `add`) -> `Feature`
   - `fix/` or `bugfix/` (or `fix-`/`bugfix-`) -> `Bug`
   - `hotfix/` (or `hotfix-`) -> `Hotfix`
-  - `docs/` (or `docs-`) -> `Documentation`
+  - `docs/` or `docs-`) -> `Documentation`
   - `refactor/` (or `refactor-`) -> `Refactor`
   - `chore/` (or `chore-`) -> `Chore`
   - `test/` or `tests/` (or `test-`/`tests-`) -> `Test`
   - `perf/` (or `perf-`) -> `Performance`
   - `security/` (or `security-`) -> `Security`
   - `ci/` or `workflow/` (or `ci-`/`workflow-`) -> `CI`
-- If the branch has no clear prefix, ask the user whether to add a label. Never guess.
+- If no prefix matches, guess from branch words: docs/readme -> `Documentation`; fix/bug -> `Bug`; feat/add -> `Feature`; refactor -> `Refactor`; test -> `Test`; perf -> `Performance`; security -> `Security`; ci/workflow -> `CI`; config/setup/lint/tooling/build/chore -> `Chore`. Pick only labels that clearly fit. If still unclear, ask the user.
+- **Commit messages (feature PRs into `dev` only):** also read commit subjects with `git log origin/$CONFIRMED_BASE..HEAD --format=%s`. For each subject, match the same mapping (conventional prefix like `feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `perf:`, `ci:`, `chore:`, `build:`, `security:`, `hotfix:`, or clear words in the subject). Add every label that clearly matches any commit. Keep branch-derived labels too. Deduplicate. Do not add labels for promotion PRs unless the user asks.
 - **Label safety:** only use labels that already exist in the GitHub repo. Before adding `--label`, check with `gh label list` (or rely on `gh pr create` error). If a label is missing, skip it and report the skip. Do not create labels from this skill.
 - **Breaking change:** if the user says the PR is a breaking change, add the `Breaking change` label only if it exists; otherwise report the skip.
 - **Multiple labels:** pass each with its own `--label` flag. If none apply, create the PR with no labels.
