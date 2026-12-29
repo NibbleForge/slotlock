@@ -104,4 +104,5 @@ class BookingLockGuard
     {
         $this->connection->getCollection('space_locks')->deleteOne(['_id' => $spaceId]);
     }
+
 }
