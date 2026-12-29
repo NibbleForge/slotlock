@@ -5,6 +5,7 @@ namespace Tests\Unit;
 use App\Support\BookingLockGuard;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use MongoDB\BSON\UTCDateTime;
 use Tests\TestCase;
 
 class BookingLockGuardTest extends TestCase
@@ -48,7 +49,7 @@ class BookingLockGuardTest extends TestCase
 
         DB::connection('mongodb')->getCollection('space_locks')->insertOne([
             '_id' => 'space-1',
-            'acquired_at' => new \MongoDB\BSON\UTCDateTime(),
+            'acquired_at' => new UTCDateTime,
         ]);
 
         $guard = new BookingLockGuard(DB::connection('mongodb'));
@@ -63,7 +64,7 @@ class BookingLockGuardTest extends TestCase
 
         DB::connection('mongodb')->getCollection('space_locks')->insertOne([
             '_id' => 'space-1',
-            'acquired_at' => new \MongoDB\BSON\UTCDateTime(),
+            'acquired_at' => new UTCDateTime,
         ]);
         DB::connection('mongodb')->getCollection('space_locks')->deleteOne(['_id' => 'space-1']);
 
@@ -77,7 +78,8 @@ class BookingLockGuardTest extends TestCase
         DB::connection('mongodb')->getCollection('bookings')->deleteMany([]);
         DB::connection('mongodb')->getCollection('space_locks')->deleteMany([]);
 
-        $guard = new class (DB::connection('mongodb')) extends \App\Support\BookingLockGuard {
+        $guard = new class(DB::connection('mongodb')) extends BookingLockGuard
+        {
             protected function transactionHook(): void
             {
                 throw new \RuntimeException('boom');

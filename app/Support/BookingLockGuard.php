@@ -3,11 +3,14 @@
 namespace App\Support;
 
 use Carbon\Carbon;
+use MongoDB\BSON\UTCDateTime;
+use MongoDB\Driver\Exception\BulkWriteException;
 use MongoDB\Laravel\Connection;
 
 class BookingLockGuard
 {
     private const MAX_RETRIES = 10;
+
     private const RETRY_DELAY_MS = 5;
 
     public function __construct(private readonly Connection $connection) {}
@@ -77,10 +80,11 @@ class BookingLockGuard
             try {
                 $this->connection->getCollection('space_locks')->insertOne([
                     '_id' => $spaceId,
-                    'acquired_at' => new \MongoDB\BSON\UTCDateTime(),
+                    'acquired_at' => new UTCDateTime,
                 ]);
+
                 return true;
-            } catch (\MongoDB\Driver\Exception\BulkWriteException $e) {
+            } catch (BulkWriteException $e) {
                 $writeErrors = $e->getWriteResult() ? $e->getWriteResult()->getWriteErrors() : [];
                 $isDuplicate = false;
                 foreach ($writeErrors as $writeError) {
@@ -97,6 +101,7 @@ class BookingLockGuard
                 }
             }
         }
+
         return false;
     }
 
@@ -104,5 +109,4 @@ class BookingLockGuard
     {
         $this->connection->getCollection('space_locks')->deleteOne(['_id' => $spaceId]);
     }
-
 }

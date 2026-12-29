@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 class BookingLockProbe extends Command
 {
     protected $signature = 'slotlock:probe-booking {--space-id=space-1} {--start=} {--end=}';
+
     protected $description = 'Attempt one guarded booking write (spike probe).';
 
     public function handle(BookingLockGuard $guard): int
@@ -20,6 +21,7 @@ class BookingLockProbe extends Command
 
         if (! $start || ! $end) {
             $this->error('Both --start and --end are required.');
+
             return self::FAILURE;
         }
 
@@ -32,9 +34,9 @@ class BookingLockProbe extends Command
             Carbon::parse($end),
         );
 
-        $this->line('Result: ' . $result);
+        $this->line('Result: '.$result);
         $count = DB::connection('mongodb')->table('bookings')->count();
-        $this->line('Bookings after probe: ' . $count);
+        $this->line('Bookings after probe: '.$count);
 
         return $result === 'inserted' ? self::SUCCESS : self::FAILURE;
     }
