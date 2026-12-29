@@ -60,3 +60,42 @@ Supplementary checks in the feature checkout passed. `sh tests/preflight.test.sh
 - A newly provisioned machine, Windows-side listener verification, macOS, native PowerShell, and alternate Docker contexts were outside the completed verification.
 - The file-based `.env` and Infisical paths were outside the completed verification. The local shell-export path was exercised.
 - Staging and Render deployment readiness remain pending. The booking lock, ADR-008, and booking concurrency verification remain future work.
+
+## Composer security remediation verification
+
+**Date** · 2026-12-29, Asia/Manila
+
+The original fresh-clone results above are the documentation baseline with `egulias/email-validator` 4.0.5. This separate run tested the approved 4.0.7 update from PR #84’s existing head `749c23a` on the same Ubuntu 22.04 WSL2 host. After fetching, `origin/dev` was at `5d19271` and both branches still locked 4.0.5. The baseline Composer audit reproduced both high-severity advisories. The patched lockfile used for this run had Git object ID `daca0a813bc6e0304c1beb7b934e8e446bba07c0f1fa757e07b35db597fd16f5`. [PR #84 Audit job](https://github.com/NibbleForge/slotlock/actions/runs/52501002329/job/162422617643) · [Upstream 4.0.7 release](https://github.com/egulias/EmailValidator/releases/tag/4.0.7)
+
+### Dependency and audit results
+
+PHP 8.4.29 and Composer 2.11.4 ran `composer update egulias/email-validator:4.0.7 --no-install --no-scripts --no-interaction --no-progress` against temporary manifest copies. The single changed package record in `composer.lock` is `egulias/email-validator`, from 4.0.5 to 4.0.7 at upstream revision `e5e9c9f956ab8539002cc7c5569f119cd7b599b5`. The version, source and dist references, support URL, and release timestamps changed. Other lockfile records and metadata compare equal, and `composer.json` compares byte for byte. Laravel v13.49.0 and Symfony Mailer v8.2.2 already allow the new version.
+
+`composer audit --locked --format=json` reported **zero high or critical advisories** after the update. Neither `PKSA-q5t3-8g8c-p7t9` nor `PKSA-vkg8-98zx-4wms` appeared. The raw command exited 1 because it also reports lower-severity findings. The current Composer CI step evaluates the reported severities and fails on high or critical findings. [Advisory listing](https://packagist.org/packages/egulias/email-validator/advisories) · [CI audit criteria](../.github/workflows/ci.yml#L300)
+
+| Remaining advisory | Locked package | Severity |
+| --- | --- | --- |
+| `PKSA-xfng-ksst-nh51` | `league/commonmark` 2.11.2 | Medium |
+| `PKSA-n1cr-865k-z8y6` | `nette/utils` 4.1.6 | Low |
+
+### Local build and test results
+
+The patched checkout ran with local shell exports in Compose project `slk21-security-pbjhjtnr` and used a fresh MongoDB volume. The rebuild reused unchanged Docker layers and reran dependency installation with the patched lockfile. The worker sent smoke mail only to local Mailpit.
+
+| Check | Observed result |
+| --- | --- |
+| `./scripts/preflight.sh`, `compose config --quiet`, and Linux port checks | Pass. Project isolation and the six published ports were checked before startup. |
+| `compose build app worker`, then `compose up -d --wait` | Pass. Both images rebuilt and the application reported installed validator 4.0.7. The service health, sample page, Redis, Mailpit, and MongoDB PRIMARY checks passed. |
+| Laravel `email:rfc` and Symfony MIME address construction | Pass. The checks accepted an ordinary address, a Unicode domain, and a Unicode local part. Laravel rejected a malformed address. |
+| `GET /smoke` and Mailpit API polling | Pass. The endpoint returned `{"status":"ok"}` and Mailpit received **SlotLock smoke test** from the Redis worker. |
+| `compose exec -T -e APP_ENV=testing -e MONGODB_DATABASE=slotlock_test app php artisan test` | Pass. 63 tests and 323 assertions. |
+| `compose exec -T app ./vendor/bin/pint --test` | Pass. 42 files checked. |
+| `compose exec -T app ./vendor/bin/phpstan analyse --memory-limit=1G` | Pass. Larastan reported zero errors. |
+| `compose exec -T app composer validate --strict` | Pass. Composer validated the manifest and lockfile. |
+| `compose exec -T app npm audit --audit-level=high` | Pass. npm reported zero vulnerabilities. |
+| Repository checks | Pass. Shell syntax, ShellCheck, `sh tests/preflight.test.sh`, `sh tests/config-contract.test.sh`, CI Compose interpolation with `.env.ci`, `node --test tests/jira-branch-link.test.cjs`, Commitlint for the existing feature commit, and the pinned Gitleaks history scan. |
+| Isolated cleanup | Pass. Docker label queries confirmed the verification containers, network, and MongoDB volume were removed. The temporary checkout was removed. |
+
+### Review status and residual risk
+
+The patch tightens email parsing and Unicode-domain handling. Local validation and Mailpit cover the tested paths. Hosted mail and staging deployments remain outside this run. The medium and low Composer advisories above remain visible for follow-up. PR #84’s published CI results refer to its pre-fix commit. The patched revision awaits review and a new CI run.
