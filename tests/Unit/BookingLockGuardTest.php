@@ -93,9 +93,14 @@ class BookingLockGuardTest extends TestCase
 
         $guard = new class($this->mongodb) extends BookingLockGuard
         {
+            public bool $shouldThrow = true;
+
             protected function transactionHook(): void
             {
-                throw new \RuntimeException('boom');
+                if ($this->shouldThrow) {
+                    $this->shouldThrow = false;
+                    throw new \RuntimeException('boom');
+                }
             }
         };
 
