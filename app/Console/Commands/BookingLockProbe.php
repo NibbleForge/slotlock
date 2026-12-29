@@ -6,6 +6,7 @@ use App\Support\BookingLockGuard;
 use Carbon\Carbon;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
+use MongoDB\Laravel\Connection;
 
 class BookingLockProbe extends Command
 {
@@ -25,8 +26,10 @@ class BookingLockProbe extends Command
             return self::FAILURE;
         }
 
-        DB::connection('mongodb')->getCollection('bookings')->deleteMany([]);
-        DB::connection('mongodb')->getCollection('space_locks')->deleteMany([]);
+        /** @var Connection $conn */
+        $conn = DB::connection('mongodb');
+        $conn->getCollection('bookings')->deleteMany([]);
+        $conn->getCollection('space_locks')->deleteMany([]);
 
         $result = $guard->attempt(
             $spaceId,
@@ -35,7 +38,7 @@ class BookingLockProbe extends Command
         );
 
         $this->line('Result: '.$result);
-        $count = DB::connection('mongodb')->table('bookings')->count();
+        $count = $conn->table('bookings')->count();
         $this->line('Bookings after probe: '.$count);
 
         return $result === 'inserted' ? self::SUCCESS : self::FAILURE;

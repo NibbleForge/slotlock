@@ -17,7 +17,7 @@ class BookingLockGuard
 
     public function attempt(string $spaceId, Carbon $start, Carbon $end): string
     {
-        if (! filter_var(env('SLOTLOCK_BOOKING_LOCK', true), FILTER_VALIDATE_BOOLEAN)) {
+        if (! filter_var(config('slotlock.booking_lock', true), FILTER_VALIDATE_BOOLEAN)) {
             return $this->checkAndInsert($spaceId, $start, $end);
         }
 
@@ -68,7 +68,7 @@ class BookingLockGuard
 
     private function maybeHold(): void
     {
-        $holdMs = (int) env('SLOTLOCK_PROBE_HOLD_MS', 0);
+        $holdMs = (int) config('slotlock.probe_hold_ms', 0);
         if ($holdMs > 0) {
             usleep($holdMs * 1000);
         }
@@ -85,7 +85,7 @@ class BookingLockGuard
 
                 return true;
             } catch (BulkWriteException $e) {
-                $writeErrors = $e->getWriteResult() ? $e->getWriteResult()->getWriteErrors() : [];
+                $writeErrors = $e->getWriteResult()->getWriteErrors();
                 $isDuplicate = false;
                 foreach ($writeErrors as $writeError) {
                     if ($writeError->getCode() === 11000) {
