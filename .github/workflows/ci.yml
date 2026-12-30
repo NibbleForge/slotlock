@@ -59,7 +59,7 @@ jobs:
 
       - name: Pull gitleaks image
         run: |
-          for i in 1 2 3; do
+          for _ in 1 2 3; do
             docker pull ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f && break
             echo "Pull failed, retrying in 10s..."
             sleep 10
@@ -69,14 +69,12 @@ jobs:
         run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f git /repo --redact
 
       - name: Scan filesystem
-        uses: aquasecurity/trivy-action@915b19bbe73b92a6cf82a1bc12b087c9a19a5fe2 # v0.28.0
-        with:
-          scan-type: fs
-          scanners: vuln,misconfig,secret
-          scan-ref: .
-          severity: HIGH,CRITICAL
-          exit-code: '1'
-          ignore-unfixed: true
+        run: |
+          docker run --rm -v "$PWD:/src" aquasec/trivy:0.58.2 fs /src \
+            --scanners vuln,misconfig,secret \
+            --severity HIGH,CRITICAL \
+            --exit-code 1 \
+            --ignore-unfixed
 
   # +----------------------------------------------------------+
   # | COMPLIANCE & SPEC                                        |
@@ -219,7 +217,7 @@ jobs:
 
       - name: Initiate replica set and wait for PRIMARY
         run: |
-          for i in $(seq 1 30); do
+          for _ in $(seq 1 30); do
             if docker exec ci-mongo mongosh --quiet --eval 'db.adminCommand({ ping: 1 }).ok' >/dev/null 2>&1; then break; fi
             sleep 1
           done
@@ -231,7 +229,7 @@ jobs:
               } else { throw e; }
             }
           '
-          for i in $(seq 1 60); do
+          for _ in $(seq 1 60); do
             state=$(docker exec ci-mongo mongosh --quiet --eval 'try { rs.status().myState; } catch (e) { print(0); }' 2>/dev/null || echo 0)
             if [ "$state" = "1" ]; then
               echo "MongoDB replica set rs0 is PRIMARY"
@@ -292,13 +290,13 @@ jobs:
         run: docker build -t slotlock:ci .
 
       - name: Scan Docker image
-        uses: aquasecurity/trivy-action@915b19bbe73b92a6cf82a1bc12b087c9a19a5fe2 # v0.28.0
-        with:
-          scan-type: image
-          image-ref: slotlock:ci
-          severity: HIGH,CRITICAL
-          exit-code: '1'
-          ignore-unfixed: true
+        run: |
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            aquasec/trivy:0.58.2 image slotlock:ci \
+            --severity HIGH,CRITICAL \
+            --exit-code 1 \
+            --ignore-unfixed
 
   # +----------------------------------------------------------+
   # | AUDIT                                                    |
