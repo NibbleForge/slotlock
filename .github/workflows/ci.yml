@@ -60,13 +60,13 @@ jobs:
       - name: Pull gitleaks image
         run: |
           for i in 1 2 3; do
-            docker pull ghcr.io/gitleaks/gitleaks:v8.30.1 && break
+            docker pull ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f && break
             echo "Pull failed, retrying in 10s..."
             sleep 10
           done
 
       - name: Run gitleaks
-        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f git /repo --redact
 
       - name: Scan filesystem
         uses: aquasecurity/trivy-action@915b19bbe73b92a6cf82a1bc12b087c9a19a5fe2 # v0.28.0
@@ -372,8 +372,8 @@ jobs:
       - name: Report checks not added yet
         run: |
           {
-            echo "### Not run yet"
-            echo "- No pending CI gates from SLK-19."
+            echo "### CI gates"
+            echo "- All required jobs reported above."
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Verify all required jobs succeeded

@@ -1,6 +1,7 @@
 FROM php:8.4-cli@sha256:d651ca5519da2540f5c7c90488f6e6296a8a768abe6d379a6f53b73d5c413b89 AS build
 
-RUN apt-get update && apt-get install -y --no-install-recommends build-essential git unzip libssl-dev \
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential=12.12 git=1:2.47.3-0+deb13u1 unzip=6.0-29+deb13u1 libssl-dev=3.5.10-1~deb13u1 \
  && pecl install mongodb-2.6.0 redis-6.4.0 \
  && docker-php-ext-enable mongodb redis \
  && docker-php-ext-install pcntl posix \
