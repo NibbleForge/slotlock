@@ -33,6 +33,9 @@ updates:
     commit-message:
       prefix: chore
     groups:
+      commitlint:
+        patterns: ["@commitlint/*"]
+        update-types: [major, minor, patch]
       npm:
         patterns: ["*"]
         update-types: [minor, patch]
