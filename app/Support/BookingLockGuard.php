@@ -64,6 +64,7 @@ class BookingLockGuard
 
             $this->connection->table('bookings')->insert([
                 'space_id' => $spaceId,
+                'reference_code' => 'SLK26-'.Str::upper(Str::random(12)),
                 'start_utc' => $start,
                 'end_utc' => $end,
                 'created_at' => now('UTC'),
