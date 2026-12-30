@@ -1,36 +1,39 @@
-FROM php:8.4-cli
+FROM php:8.4-cli@sha256:d651ca5519da2540f5c7c90488f6e6296a8a768abe6d379a6f53b73d5c413b89 AS build
 
 RUN apt-get update && apt-get install -y build-essential git unzip libssl-dev \
  && pecl install mongodb redis \
  && docker-php-ext-enable mongodb redis \
+ && docker-php-ext-install pcntl posix \
  && rm -rf /var/lib/apt/lists/*
 
-RUN docker-php-ext-install pcntl posix
+COPY --from=composer:2@sha256:e9b7acaf51666397cca0df2e570b7e1bf01a3bb8154737244025b6e215baaa0e /usr/bin/composer /usr/bin/composer
 
-COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
-COPY --from=node:22-bookworm-slim /usr/local/bin/node /usr/local/bin/node
-COPY --from=node:22-bookworm-slim /usr/local/lib/node_modules /usr/local/lib/node_modules
-
+COPY --from=node:22-bookworm-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e /usr/local/bin/node /usr/local/bin/node
+COPY --from=node:22-bookworm-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e /usr/local/lib/node_modules /usr/local/lib/node_modules
 RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm
 
 WORKDIR /var/www/html
 
 COPY . .
 
-RUN composer install --no-interaction --optimize-autoloader --no-scripts
+RUN composer install --no-interaction --optimize-autoloader --no-dev --no-scripts
 
 RUN npm ci && npm run build
 
-RUN mkdir -p \
-    bootstrap/cache \
-    storage/app/private \
-    storage/app/public \
-    storage/framework/cache/data \
-    storage/framework/sessions \
-    storage/framework/views \
-    storage/logs \
- && useradd -m -u 1000 app \
- && chown -R app:app /var/www/html
+# --- runtime image ---
+FROM php:8.4-cli@sha256:d651ca5519da2540f5c7c90488f6e6296a8a768abe6d379a6f53b73d5c413b89
+
+RUN apt-get update && apt-get install -y libssl3 \
+ && rm -rf /var/lib/apt/lists/* \
+ && useradd -m -u 1000 app
+
+COPY --from=build /usr/local/lib/php/extensions /usr/local/lib/php/extensions
+COPY --from=build /usr/local/etc/php/conf.d /usr/local/etc/php/conf.d
+
+WORKDIR /var/www/html
+
+COPY --from=build --chown=app:app /var/www/html /var/www/html
+RUN rm -rf /var/www/html/node_modules
 
 USER app
 
