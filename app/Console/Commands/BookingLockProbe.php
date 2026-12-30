@@ -61,6 +61,6 @@ class BookingLockProbe extends Command
         $count = $conn->table('bookings')->count();
         $this->line('Bookings after probe: '.$count);
 
-        return $result === 'inserted' ? self::SUCCESS : self::FAILURE;
+        return $result === BookingLockGuard::RESULT_INSERTED ? self::SUCCESS : self::FAILURE;
     }
 }
