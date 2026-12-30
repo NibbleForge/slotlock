@@ -1,6 +1,6 @@
 # SlotLock Developer Onboarding & Implementation Guide
 
-*Audience: engineers joining on Day 1. Status: Pre-MVP. You need GitHub repo access, a Jira account in the SlotLock project, and an Infisical invite. By the end of Day 1 you should have the stack running, the replica set showing PRIMARY, and your first ticket picked.*
+*Audience: engineers joining on Day 1. Status: Pre-MVP. You need GitHub repo access, a Jira account in the SlotLock project, and an Infisical invite if you use the shared dev configuration. By the end of Day 1 you should have the stack running, the replica set showing PRIMARY, and your first ticket picked.*
 
 ### Phases at a glance
 
@@ -8,44 +8,47 @@
 2. [Phase 2: Local Container & Replica Set Initialization](#phase-2-local-container--replica-set-initialization): the stack, replica set, indexes, seed data
 3. [Phase 3: Testing & Concurrency Verification](#phase-3-testing--concurrency-verification): the test suite and what a passing concurrency test means
 4. [Phase 4: Sprint 0 Execution, the Booking-Lock Spike](#phase-4-sprint-0-execution-the-booking-lock-spike): decisions, transaction design, ADR-008
-5. [Supporting setup](#supporting-setup-sprint-0): frontend assets, queue worker, CI sketch
+5. [Supporting setup](#supporting-setup-sprint-0): frontend assets, queue worker, and CI
 6. [Phase 5: Day-to-Day Contribution & CI/CD Workflow](#phase-5-day-to-day-contribution--cicd-workflow): tickets, branches, checks, deploys
 7. [Skills](#skills): agent skills in `.agents/skills/`
 8. [Troubleshooting](#troubleshooting) and [Who to ask](#who-to-ask)
 
 ## How to read this guide
 
-SlotLock is **Pre-MVP**. Planning is complete, but the local data services are available and the Laravel app and application tests are Sprint 0 deliverables. Throughout this guide:
+SlotLock is **Pre-MVP**. The local stack and its application tests are available. The booking-lock spike and concurrency verification are still Sprint 0 work. Throughout this guide:
 
 - **[EXISTS]** means it is in the repo or documented today (README, `.env.example`). See the [project plan](docs/project-plan.md) for current scope and ADR status.
-- **[SPRINT 0]** means you will build, configure, and document it. Commands marked this way are the *proposed* shape, not verified against the repo. Replace them with the real ones as you build, and update the README as part of that work (the README explicitly requires this).
+- **[SPRINT 0]** means you will build, configure, and document it. The examples in the booking-lock sections are design sketches for that work. Update the README when the spike is complete.
 
-> **Core rule of the project:** a space can never be double-booked. Bookings are `[start, end)` UTC intervals, and creation runs in a database transaction that serializes concurrent requests per space. Every design choice below protects that guarantee.
+> **Core rule of the project:** a space can never be double-booked. The design uses `[start, end)` UTC intervals and calls for a database transaction that serializes concurrent requests per space. Every design choice below protects that guarantee.
 
 ### Status at a glance
 
 | Item | State | Notes |
 | --- | --- | --- |
-| README, project plan, ADRs | Exists | ADR-008 stays a draft until the spike finishes |
-| `.env.example` | Referenced by the README | Confirm it is in the repo |
-| Docker Compose data services | Available | MongoDB, Redis, and Mailpit. Laravel services are pending. |
-| Laravel app and `APP_KEY` | Sprint 0 | One key per environment |
-| Replica set initialization | Automated | The MongoDB health check initializes rs0 and verifies PRIMARY |
-| Migrations, indexes, seeders | Sprint 0 | Index creation is a repeatable step |
-| Test suite with concurrency tests | Sprint 0 | Must pass before merging |
-| CI pipeline (Pint, Larastan, tests, Docker build) | Described in README | Confirm whether it is configured yet |
-| Render staging and production deploys | Described in README | Confirm with the team lead |
+| README and project plan | Exists | [Project plan](docs/project-plan.md), restored after SLK-25 |
+| ADRs, including ADR-008 | Pending | The booking-lock spike will provide the design and verification for ADR-008. |
+| `.env.example` and the Compose wrapper | Exists | See the [configuration contract](docs/configuration.md) for SLK-28 secret-source selection. |
+| Local Docker Compose stack | Available | Laravel app and Redis worker with MongoDB, Redis, and Mailpit. |
+| Laravel app and `APP_KEY` | Available | Generate or supply one key per environment. |
+| Replica set initialization | Automated | The MongoDB health check initializes `rs0` and verifies PRIMARY. |
+| Migrations, indexes, and seeders | Available | No tracked application migrations. SLK-20 provides repeatable indexes, deterministic fixtures, and a guarded reset. |
+| Frontend, health, and queue smoke | Available | Blade, Alpine.js, Tailwind, Vite, `/health`, and a local `/smoke` route. |
+| Application tests | Available | SLK-28 covers transaction commit, rollback, and UTC storage. |
+| Booking lock and concurrency verification | Pending | Follow Phases 3 and 4 for the spike requirements. |
+| CI pipeline | Implemented | See the [CI job list](docs/ci.md) and the branch coverage in Phase 5. |
+| Render staging and production deploys | Confirm with Kristian | Verify the live deployment mapping and approvals before promotion. |
 
 ### Names and commands to verify
 
-The data services are configured in `docker-compose.yml`. Check proposed application tooling against the implementation as it lands.
+The app, worker, and local data services are configured in `docker-compose.yml`. Check version and command changes against these files.
 
-| Assumed here | Check against |
+| Tool or setting | Check against |
 | --- | --- |
 | `mongo:8.0.40` image | `docker-compose.yml` |
 | `mongodb/laravel-mongodb` package | `composer.json` |
 | Infisical flags such as `--env=dev` | `infisical --help` and the Infisical docs |
-| `./vendor/bin/phpstan analyse` for Larastan | `phpstan.neon` and the CI workflow |
+| `./vendor/bin/phpstan analyse` for Larastan | `phpstan.neon.dist` and the CI workflow |
 | Mailpit UI on port 8025 | `docker-compose.yml` |
 | Laravel version (affects the `Concurrency` facade) and Pest vs PHPUnit | `composer.json` |
 | `CACHE_STORE` and `QUEUE_CONNECTION` variable names | `.env.example` |
@@ -60,16 +63,16 @@ The data services are configured in `docker-compose.yml`. Check proposed applica
 docker --version
 docker compose version
 git --version
-infisical --version
+infisical --version   # when using Infisical
 ```
 
 If anything is missing:
 
 1. Install Docker Desktop (or Docker Engine + the Compose plugin on Linux). Use Compose v2 (`docker compose`, not `docker-compose`).
 2. Install Git.
-3. Install the Infisical CLI from the official Infisical docs for your OS.
+3. Install the Infisical CLI for your OS if you use the shared dev configuration. See [tooling setup](SETUP.md).
 
-The Infisical CLI is optional only if you use the `.env.example` fallback in 1.3. You still need access to the Jira project and the GitHub repo.
+The Infisical CLI is optional when you use local values in 1.3. You still need access to the Jira project and the GitHub repo.
 
 ### 1.2 Clone the repository
 
@@ -77,53 +80,52 @@ The Infisical CLI is optional only if you use the `.env.example` fallback in 1.3
 git clone <repo-url>
 cd slotlock
 git checkout dev
-pre-commit install   # once per clone: blocks commits that contain secrets (Gitleaks v8.30.1)
-npm install          # installs Husky hooks (pre-commit + commit-msg); run once per clone
+npm install          # installs Husky hooks; run once per clone
 git config commit.template .gitmessage   # optional: load the commit message template
 ```
 
-Rollback: skip hooks for one commit with `git commit --no-verify` or `HUSKY=0 git commit ...`.
-Note: `.pre-commit-config.yaml` stays as the scan source Husky's pre-commit calls; `pre-commit install` is not required once Husky is active.
+Install the `pre-commit` CLI for the Gitleaks hook. Husky invokes the scan in `.pre-commit-config.yaml`. See the [Husky guide](docs/husky.md) for hook setup.
+
+For a one-off local hook issue, see [skipping hooks for one commit](docs/husky.md#skip-hooks-for-one-commit).
 
 Read these before writing code:
 
 1. `README.md`
 2. [Project plan](docs/project-plan.md) — scope, architecture, backlog, and risks
-3. ADRs (especially ADR-008, still a draft until the spike finishes) — planned, not in this repo yet
+3. The [booking-lock spike requirements](#phase-4-sprint-0-execution-the-booking-lock-spike). ADR-008 is pending and will record the spike’s decision and evidence.
 
-> ADR-008 will be written by the lead architect before the booking-lock spike starts.
+<a id="13-configure-environment-variables-for-the-laravel-services-sprint-0"></a>
 
-### 1.3 Configure environment variables for the Laravel services [SPRINT 0]
+### 1.3 Configure environment variables for the Laravel services
 
-Start the data services using Phase 2. The app and worker use the following secret sources once wired.
+Choose a secret source before Phase 2. Use the SLK-28 wrapper, `sh scripts/compose.sh` or `./scripts/compose.ps1` on PowerShell, for all Compose commands.
 
-**Option A: Infisical (preferred).** Ask the team lead to add you to the Infisical project with access to the `dev` environment.
+**Option A: Infisical (preferred).** Ask Kristian to add you to the Infisical project with access to the `dev` environment.
 
 ```bash
 infisical login
 infisical init                      # select the SlotLock project (writes .infisical.json)
-infisical secrets --env=dev         # sanity check: you can read dev secrets
-infisical run --env=dev -- docker compose up -d
+export SECRETS_SOURCE=infisical INFISICAL_ENV=dev
 ```
 
-The `infisical run -- <command>` pattern injects secrets into the command's environment, so nothing is written to disk.
+Run the [non-printing dev check](docs/configuration.md#verify-infisical-dev-values) before startup. The wrapper injects secrets into the command’s environment without writing the secret values to disk.
 
 `infisical run` sets variables in the shell that launches Compose, not inside your containers. A container only receives the ones the Compose file passes on (through `environment:`, `env_file:` or `${VAR}` substitution). Containers also read their environment once at start, so after a secret changes in Infisical, recreate them:
 
 ```bash
-infisical run --env=dev -- docker compose up -d --force-recreate
+sh scripts/compose.sh up -d --wait
 ```
 
-**Option B: `.env.example` fallback.**
+**Option B: local values without Infisical.** Use the [shell exports or ignored `.env` fallback](docs/local-setup.md#local-values-without-infisical). For an optional file, create it only if absent and then select the local source:
 
 ```bash
-[ -f .env ] && echo ".env exists, not overwriting" || cp .env.example .env
-chmod 600 .env        # Linux/macOS: only you can read it (Windows: restrict to your user)
+test -e .env || (umask 077 && cp .env.example .env)
+export SECRETS_SOURCE=env
 ```
 
-Use the guard above. Do not use a plain `cp .env.example .env` command. A plain `cp` command overwrites your local changes without warning. It can also delete keys you generated in later steps. You can also use `cp -n .env.example .env`. The `-n` option means do not overwrite an existing file. The guard works the same in POSIX shells (the standard shell type on Linux, including Fedora, and on macOS). See `docs/local-setup.md`.
+The guard preserves your existing configuration and key. Restrict a new file to your user on Windows.
 
-`.env.example` lists variable names only. Fill in local-safe values yourself. Inside Docker, use the Compose service names as hosts: `MONGODB_URI=mongodb://mongo:27017/slotlock?replicaSet=rs0`, `REDIS_HOST=redis` with `REDIS_PORT=6379`, `CACHE_STORE=redis`, `QUEUE_CONNECTION=redis`, and `MAIL_HOST=mailpit` with `MAIL_MAILER=smtp` and `MAIL_PORT=1025`. These names resolve only inside the Compose network. For host clients, use `127.0.0.1` and add `directConnection=true` to the MongoDB URI. Never paste a production or staging URI, an Infisical token, or a real API key into `.env.example` or documentation. See the full snippet and host note in `docs/local-setup.md`. Confirm `.env` is git-ignored:
+`.env.example` lists variable names only. Fill in local-safe values yourself. Inside Docker, use the Compose service names as hosts: `MONGODB_URI=mongodb://mongo:27017/slotlock?replicaSet=rs0`, `REDIS_HOST=redis` with `REDIS_PORT=6379`, `CACHE_STORE=redis`, `QUEUE_CONNECTION=redis`, and `MAIL_HOST=mailpit` with `MAIL_MAILER=smtp` and `MAIL_PORT=1025`. These names resolve only inside the Compose network. For host clients, use `127.0.0.1:27018` for MongoDB and add `directConnection=true` to the URI. Never paste a production or staging URI, an Infisical token, or a real API key into `.env.example` or documentation. See the full snippet and host note in [local setup](docs/local-setup.md#local-values-without-infisical). Confirm `.env` is git-ignored:
 
 ```bash
 git check-ignore -v .env
@@ -139,63 +141,59 @@ git check-ignore -v .env
 
 ## Phase 2: Local Container & Replica Set Initialization
 
-### 2.1 Start the local data services [EXISTS]
+<a id="21-start-the-local-data-services-exists"></a>
+
+### 2.1 Start the local stack [EXISTS]
+
+Follow the [local setup steps](docs/local-setup.md#3-run-preflight-and-build) for preflight, port checks, the image build, and application key generation. Once those pass, start the stack and check readiness.
 
 ```bash
-./scripts/preflight.sh
-docker compose up -d --wait
-docker compose ps
-docker compose exec -T mongo mongosh --quiet --eval 'printjson(rs.status().members.map(m => ({ name: m.name, state: m.stateStr })))'
-docker compose exec -T redis redis-cli ping
+sh scripts/compose.sh up -d --wait
+sh scripts/compose.sh ps
+curl -fsS http://127.0.0.1:8000/health
+sh scripts/compose.sh exec -T mongo mongosh --quiet --eval 'printjson(rs.status().members.map(m => ({ name: m.name, state: m.stateStr })))'
+sh scripts/compose.sh exec -T redis redis-cli ping
 ```
 
-Expect a single member, `mongo:27017`, in `PRIMARY`, and a Redis response of `PONG`. The MongoDB probe initializes `rs0` when MongoDB reports that the set is uninitialized. For readiness diagnostics, inspect the container health log or use `docker compose logs mongo`.
+Expect a single member, `mongo:27017`, in `PRIMARY`, and a Redis response of `PONG`. The MongoDB probe initializes `rs0` when MongoDB reports that the set is uninitialized. For readiness diagnostics, inspect the container health log or use `sh scripts/compose.sh logs mongo`.
 
-The stack uses `mongo:8.0.40`, `redis:7.4.12-alpine`, and `axllent/mailpit:v1.31.0`. The four host ports are local-only on `127.0.0.1`. See the [README endpoint table](README.md#start-the-local-data-services) for both MongoDB URIs, Mailpit SMTP settings, and the web UI at [http://127.0.0.1:8025](http://127.0.0.1:8025).
+The stack uses `mongo:8.0.40`, `redis:7.4.12-alpine`, and `axllent/mailpit:v1.31.0`. The six published ports bind to `127.0.0.1`. See the [README endpoint table](README.md#start-the-local-data-services) for both MongoDB URIs, Mailpit SMTP settings, and the web UI at [http://127.0.0.1:8025](http://127.0.0.1:8025).
 
 ### 2.2 Stop the stack
 
-`docker compose stop` and `docker compose down` preserve the project-scoped MongoDB volume. Removing the volume with `docker compose down --volumes` deletes the database and replica set configuration.
+`sh scripts/compose.sh stop` and `sh scripts/compose.sh down` preserve the project-scoped MongoDB volume. Removing the volume with `sh scripts/compose.sh down --volumes` deletes the database and replica set configuration.
 
-### 2.3 Remaining Sprint 0 application tasks [SPRINT 0]
+<a id="23-remaining-sprint-0-application-tasks-sprint-0"></a>
 
-Implement the Laravel services with PHP 8.4, Laravel 13, and Node.js 22 LTS. Wire the MongoDB PHP extension and Laravel integration, the [SLK-15 app and worker contract](docs/configuration.md), and health-based startup dependencies for MongoDB and Redis. Generate a unique application key per environment after the app service exists. See the [local setup guide](docs/local-setup.md) for local key generation.
+### 2.3 Set up the local application [EXISTS]
 
-#### Task D: Create indexes [SPRINT 0]
-
-MongoDB has no schema migrations in the SQL sense, so treat index creation as a versioned, repeatable step (Laravel MongoDB migrations with `Schema::create`/`index`, or an artisan command).
+The Laravel services use PHP 8.4, Laravel 13, Node.js 22 LTS, and the MongoDB PHP extension. They use the [SLK-15 app and worker contract](docs/configuration.md) and wait for MongoDB and Redis health. Run migrations against the local instance once it is healthy. Laravel can initialize the migration repository and report that there is nothing to migrate because there are no tracked application migrations.
 
 ```bash
-docker compose exec app php artisan migrate
+sh scripts/compose.sh exec -T app php artisan migrate --no-interaction
 ```
 
-Indexes to define at minimum (confirm names and fields against the project plan):
-
-1. `bookings`: compound index on `space_id`, `start_utc`, `end_utc`, to make overlap queries fast.
-2. `bookings`: **unique** index on `reference_code` (guest checkout lookup).
-3. `bookings`: index on `status`.
-4. `blocked_periods`: compound index on `space_id`, `start_utc`, `end_utc`.
-5. `spaces`: whatever the listing queries need (for example `slug`, unique).
-
-If you store each booking's effective blocking window (start minus buffer, end plus buffer; see section 4.1), index `space_id`, `block_start_utc` and `block_end_utc` for the overlap query instead of, or in addition to, `start_utc` and `end_utc`.
-
-Verify:
+#### Task D: Create indexes [EXISTS]
 
 ```bash
-docker compose exec mongo mongosh slotlock --quiet --eval 'db.bookings.getIndexes()'
+sh scripts/compose.sh exec -T app php artisan slotlock:indexes --no-interaction
 ```
 
-#### Task E: Seed test data [SPRINT 0]
+The [provisional MongoDB index baseline](docs/mongodb-indexes.md) documents each index, its query, and how to inspect it. The booking-lock spike and ADR-008 will revisit the interval indexes.
+
+#### Task E: Seed test data [EXISTS]
 
 ```bash
-docker compose exec app php artisan db:seed
+sh scripts/compose.sh exec -T app php artisan db:seed --no-interaction
 ```
 
-Seed at least: one admin user, two or three spaces (with different buffer times and hourly/daily pricing), a few sample bookings in different statuses, and one blocked period. Keep the seeder deterministic so tests and demos are reproducible.
+See [local reset and seed](docs/local-setup.md#reset-and-seed) for the fixture dataset, evaluation date, and guarded reset workflow.
 
-#### Task F: Document application startup [SPRINT 0]
+<a id="task-f-document-application-startup-sprint-0"></a>
 
-Record the app URL, key generation, migration and seeding commands, and application checks in the README when the Laravel services are available.
+#### Task F: Verify application startup [EXISTS]
+
+Open the app at [http://127.0.0.1:8000](http://127.0.0.1:8000). Run the [local smoke test](docs/local-setup.md#run-the-smoke-test) and confirm the worker delivers the email to Mailpit. For the complete walkthrough and evidence, see the [isolated setup](docs/local-setup.md#isolated-fresh-clone-check) and [SLK-21 report](docs/clean-machine-check.md).
 
 ---
 
@@ -204,21 +202,21 @@ Record the app URL, key generation, migration and seeding commands, and applicat
 ### 3.1 Run the suite
 
 ```bash
-docker compose exec app php artisan test
+sh scripts/compose.sh exec -T -e APP_ENV=testing -e MONGODB_DATABASE=slotlock_test app php artisan test
 ```
 
 Useful variations:
 
 ```bash
-docker compose exec app php artisan test --filter=Concurrency
-docker compose exec app php artisan test --stop-on-failure
+sh scripts/compose.sh exec -T -e APP_ENV=testing -e MONGODB_DATABASE=slotlock_test app php artisan test --filter=MongoTransaction
+sh scripts/compose.sh exec -T -e APP_ENV=testing -e MONGODB_DATABASE=slotlock_test app php artisan test --stop-on-failure
 ```
 
 > **Test database isolation:** use a separate database (for example `slotlock_test`) on the same replica set. Never point tests at the dev database, and never use an in-memory or standalone Mongo substitute. Transactions would not behave the same way.
 
 ### 3.2 What the concurrency tests must do
 
-The README requires tests that fire parallel booking requests at the same space and time and assert **exactly one succeeds**. Because `php artisan test` runs sequentially in one process, parallelism has to be created deliberately:
+The SLK-28 tests above prove transaction commit, rollback, and UTC storage. The pending booking-lock suite must fire parallel booking requests at the same space and time and assert **exactly one succeeds**. A Pest test must create that contention deliberately:
 
 1. Use real concurrency: Laravel's `Concurrency` facade, `Http::pool` against a running app server, or several spawned PHP processes. Sequential loops inside a single test prove nothing.
 2. Use a start barrier so all workers fire at nearly the same instant.
@@ -239,7 +237,7 @@ The README requires tests that fire parallel booking requests at the same space 
 
 #### Test skeleton [SPRINT 0]
 
-This Pest-style sketch uses Laravel's `Concurrency` facade (Laravel 11 or later; confirm the version in `composer.json`). `Space`, `Booking`, `CreateBooking` and `SlotUnavailable` are placeholder names. Adapt them to the real code.
+This planned Pest test uses Laravel’s `Concurrency` facade. `Space`, `Booking`, `CreateBooking` and `SlotUnavailable` are placeholder names. Adapt them to the real code.
 
 ```php
 use Illuminate\Support\Facades\Concurrency;
@@ -284,15 +282,15 @@ A concurrency test passes only when **all** hold:
 1. Exactly the expected number of bookings exist in the database. Query the `bookings` collection directly, not just HTTP statuses.
 2. No two stored bookings for the same space overlap (include buffers and blocked periods in that check).
 3. Failed requests returned a clean, user-facing conflict response, not a 500.
-4. It passes **repeatedly**. Run it a number of times:
+4. It passes **repeatedly**. Once the concurrency suite exists, run it a number of times:
 
 ```bash
 for i in $(seq 1 20); do
-  docker compose exec -T app php artisan test --filter=Concurrency || break
+  sh scripts/compose.sh exec -T -e APP_ENV=testing -e MONGODB_DATABASE=slotlock_test app php artisan test --filter=Concurrency || exit 1
 done
 ```
 
-> **Flaky concurrency tests are bugs, not noise.** A test that passes 19 times out of 20 means the locking design has a race. Do not retry-until-green, and do not merge. Per the README, concurrency tests must pass before merging.
+> **Flaky concurrency tests are bugs, not noise.** A test that passes 19 times out of 20 means the locking design has a race. Do not retry-until-green, and do not merge. Require these tests before merging the booking-lock implementation.
 
 ---
 
@@ -304,27 +302,27 @@ done
 
 ### 4.1 Decisions to settle before coding
 
-These product and design choices change the lock design and the data model. Check the [project plan](docs/project-plan.md) first. Anything still undecided gets settled with the team and recorded in ADR-008.
+These product and design choices change the lock design and the data model. The [SLK-24 decisions](docs/project-plan.md#61-slk-24--booking-policy-decisions) settle the first five items. Record the remaining lock decision and evidence in ADR-008.
 
-1. **Do pending bookings hold the slot?** If yes, unapproved requests block other customers. If no, two pending requests can overlap and approval must re-check.
-2. **What interval does a daily booking occupy?** For example the space's opening hours on that local date, or local midnight to midnight, converted to UTC.
-3. **Which timezone does a space use?** Store an IANA timezone per space and convert only at the edges. Decide how daylight-saving days behave.
-4. **How do buffers combine?** Per-space before and after buffers, and whether two adjacent bookings need the sum or only the larger buffer between them.
-5. **Can a blocked period be created over an existing booking?** If yes, define what happens to that booking.
-6. **Which lock approach wins?** Decided by the spike evidence (see 4.4), not up front.
+1. **Do pending bookings hold the slot?** An approved or unexpired pending booking holds the slot. Pending expiry is capped at the booking start.
+2. **What interval does a daily booking occupy?** The space’s configured local operating hours, converted to UTC.
+3. **Which timezone does a space use?** Store an IANA timezone per space and convert at the edges. Reject nonexistent times and resolve ambiguous times explicitly.
+4. **How do buffers combine?** Use the maximum applicable after/before buffer between adjacent bookings.
+5. **Can a blocked period be created over an existing booking?** Resolve any overlapping approved booking or unexpired pending booking through the authorized workflow first.
+6. **Which lock approach wins?** Decide from the spike evidence (see 4.4).
 
 ### 4.2 The spike in six steps
 
-1. Settle the decisions in 4.1.
-2. Build the model and indexes from Phase 2, Task D.
-3. Implement `CreateBooking` with the lock-document approach (Option 1 in 4.4).
+1. Confirm the SLK-24 policy decisions in 4.1.
+2. Build the booking model and review the provisional indexes from Phase 2, Task D.
+3. Prototype `CreateBooking` with the lock-document approach (Option 1 in 4.4) and evaluate the alternatives.
 4. Write the boundary unit tests and the concurrency suite from Phase 3.
-5. Run it at 10, 25 and 50 parallel workers, 50 or more repetitions each, on the local replica set and then on Atlas.
+5. Run it at 10, 25 and 50 parallel workers, 50 or more repetitions each, on the local replica set and then on an approved isolated Atlas test cluster. Atlas validation belongs to the future booking-lock spike.
 6. Write ADR-008, update the README section on double-booking, and run the suite in CI.
 
 ### 4.3 Transaction sketch
 
-Pseudocode, not final code. Adapt it to the Laravel MongoDB package API. Each booking stores its effective window (`block_start_utc`, `block_end_utc`, which include its own buffers) so the overlap query is symmetrical.
+This design sketch illustrates one serialization candidate. `hasBlockingConflict` represents the overlap and buffer checks from 4.4. The spike and ADR-008 will settle the query, storage representation, and MongoDB retry handling.
 
 ```php
 function createBooking(string $spaceId, CarbonImmutable $startUtc, CarbonImmutable $endUtc, array $guest): Booking
@@ -339,19 +337,9 @@ function createBooking(string $spaceId, CarbonImmutable $startUtc, CarbonImmutab
                 Space::where('_id', $spaceId)->increment('lock_version');
 
                 $space = Space::findOrFail($spaceId);
-                $from  = $startUtc->subMinutes($space->buffer_before);
-                $to    = $endUtc->addMinutes($space->buffer_after);
 
-                // 2. Overlap check: existing.start < to AND existing.end > from
-                $clash = Booking::where('space_id', $spaceId)
-                        ->whereIn('status', BLOCKING_STATUSES)   // decision 4.1 (1)
-                        ->where('block_start_utc', '<', $to)
-                        ->where('block_end_utc', '>', $from)
-                        ->exists()
-                    || BlockedPeriod::where('space_id', $spaceId)
-                        ->where('start_utc', '<', $to)
-                        ->where('end_utc', '>', $from)
-                        ->exists();
+                // 2. Apply SLK-24 blocking statuses, periods, and maximum adjacent buffers.
+                $clash = hasBlockingConflict($space, $startUtc, $endUtc);
 
                 if ($clash) {
                     throw new SlotUnavailable();   // business conflict: never retried
@@ -362,8 +350,6 @@ function createBooking(string $spaceId, CarbonImmutable $startUtc, CarbonImmutab
                     'space_id'        => $spaceId,
                     'start_utc'       => $startUtc,
                     'end_utc'         => $endUtc,
-                    'block_start_utc' => $from,
-                    'block_end_utc'   => $to,
                     'status'          => 'pending',
                     'reference_code'  => ReferenceCode::generate(),
                     'guest'           => $guest,
@@ -391,17 +377,17 @@ Dispatch emails and queue jobs only after this function returns, never inside th
 - [ ] Store `start_utc` and `end_utc` as UTC `Date` values. Convert from the space's local timezone at the edge of the application only.
 - [ ] Treat every interval as half-open `[start, end)`. Document the rule: `end` is exclusive.
 - [ ] Validate `start < end` and snap to the allowed granularity (hourly or daily rules from the space config).
-- [ ] Decide and record which statuses block a slot (at minimum approved; decide on pending and whether pending requests hold the slot). This is an ADR decision, not an implementation detail.
+- [ ] Verify that approved and unexpired pending bookings block the slot, as defined in SLK-24.
 
 **Overlap rule**
 
-For a new interval `[S, E)`, expanded by the space's buffers to `[S - bufferBefore, E + bufferAfter)`, a conflict exists with any blocking booking or blocked period `[s, e)` where:
+For a new interval `[S, E)`, raw overlap with a blocking booking or blocked period `[s, e)` occurs when:
 
 ```
-s < E_effective  AND  e > S_effective
+s < E  AND  e > S
 ```
 
-- [ ] Apply buffers consistently, including when the *existing* booking has its own buffer.
+- [ ] For adjacent bookings, require a gap of at least the maximum of the earlier booking’s after-buffer and the later booking’s before-buffer.
 - [ ] Include blocked periods in the same check.
 - [ ] Write unit tests for the boundary cases (touching, nested, partial overlap, zero-length rejected).
 
@@ -419,7 +405,7 @@ Whichever you choose, the database transaction must be the final authority.
 
 - [ ] Run overlap check and insert in one `withTransaction` block, using appropriate read and write concern (confirm `majority` settings on Atlas).
 - [ ] Retry on `TransientTransactionError` and `UnknownTransactionCommitResult` with a bounded retry count and small jittered backoff.
-- [ ] Map exhausted retries and overlap detection to a clear conflict response, never a 500.
+- [ ] Return a slot conflict when overlap is confirmed. Return a retryable busy response when retries are exhausted.
 - [ ] Keep transactions short: no HTTP calls, emails, or queue dispatches inside them. Dispatch after commit.
 - [ ] Generate the booking `reference_code` safely, with a unique index and retry on duplicate key.
 
@@ -428,7 +414,7 @@ Whichever you choose, the database transaction must be the final authority.
 - [ ] Run all scenarios from Phase 3.3 with 10, 25, and 50 parallel workers.
 - [ ] Repeat each run 50 or more times and confirm zero double-bookings.
 - [ ] Measure p50/p95 latency and retry rates under contention on a single space, and confirm unrelated spaces are not slowed.
-- [ ] Test against an **Atlas** cluster (or a closely matching replica set), not just local single-node.
+- [ ] Test against an **approved isolated Atlas test cluster** (or a closely matching replica set) in addition to the local single-node replica set.
 - [ ] Confirm behavior when the primary steps down or a transaction aborts mid-flight.
 
 **Exit criteria and ADR-008**
@@ -440,64 +426,30 @@ Whichever you choose, the database transaction must be the final authority.
 
 ---
 
-## Supporting setup [SPRINT 0]
+<a id="supporting-setup-sprint-0"></a>
+
+## Supporting setup
 
 ### Frontend assets (Blade, Alpine.js, Tailwind)
 
-Laravel's default asset pipeline is Vite, so assume Node is needed. Confirm against `package.json`.
+Laravel uses Vite with Node 22. The Docker build installs npm dependencies and builds the Blade, Alpine.js, and Tailwind assets. Use the [sample page](http://127.0.0.1:8000/sample) for a local check.
 
 ```bash
-docker compose exec app npm install
-docker compose exec app npm run dev     # Vite dev server; needs its port published in Compose
-docker compose exec app npm run build   # production assets, also run in the Docker build
+sh scripts/compose.sh exec app npm run dev     # Vite dev server on port 5173
+sh scripts/compose.sh exec app npm run build   # production assets, also run in the Docker build
 ```
 
 ### Queue worker (Redis)
 
-Set the queue connection to Redis in your environment (see `.env.example` for the exact variable names), then run a worker. In Compose this should be its own `worker` service so emails and other jobs run locally.
-
-```bash
-docker compose exec app php artisan queue:work redis --tries=3
-```
+The Compose `worker` service runs `php artisan queue:work` using the Redis connection from the [configuration contract](docs/configuration.md). Use [the local smoke test](docs/local-setup.md#run-the-smoke-test) to verify the job reaches Mailpit.
 
 Notifications triggered by a booking must be dispatched after the booking transaction commits.
 
-### CI workflow sketch
+<a id="ci-workflow-sketch"></a>
 
-The pipeline is a Sprint 0 deliverable. This is a starting point, not a finished file.
+### CI workflow
 
-```yaml
-name: ci
-on:
-  pull_request:
-    branches: [dev, main]
-  push:
-    branches: [dev, main]
-
-jobs:
-  checks:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.4'
-          extensions: mongodb, redis
-      - run: composer install --no-interaction --prefer-dist
-      - run: ./vendor/bin/pint --test
-      - run: ./vendor/bin/phpstan analyse --memory-limit=1G
-      - name: Start MongoDB replica set and Redis
-        run: docker compose up -d --wait mongo redis
-      - run: php artisan test
-
-  docker-build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: docker build -t slotlock:ci .
-```
-
-The MongoDB health check initializes `rs0` on an empty volume and reports healthy once `mongo:27017` is PRIMARY. Compose waits for MongoDB and Redis to become healthy before the test step starts.
+The [implemented CI workflow](.github/workflows/ci.yml) runs on PRs targeting `dev` and `main` and on pushes to those branches. The `CI status` job aggregates shell quality, Gitleaks, configuration and commit checks, Pint, Larastan, Pest with MongoDB `rs0` and Redis, Docker build, and dependency audits. The [PR base check](.github/workflows/pr-base-check.yml) also runs on PRs targeting `staging`. See [CI](docs/ci.md) for the job details.
 
 ---
 
@@ -525,18 +477,18 @@ Write tests alongside the change (Contributing rule 2). Booking-related changes 
 The pipeline runs Pint, Larastan, tests, and a Docker build. Run the first three before pushing:
 
 ```bash
-docker compose exec app ./vendor/bin/pint
-docker compose exec app ./vendor/bin/phpstan analyse --memory-limit=1G
-docker compose exec app php artisan test
+sh scripts/compose.sh exec -T app composer run lint:fix
+sh scripts/compose.sh exec -T app composer run analyse
+sh scripts/compose.sh exec -T -e APP_ENV=testing -e MONGODB_DATABASE=slotlock_test app php artisan test
 ```
 
 To check style without changing files (matches what CI will do):
 
 ```bash
-docker compose exec app ./vendor/bin/pint --test
+sh scripts/compose.sh exec -T app composer run lint
 ```
 
-The Larastan config (`phpstan.neon`) and the CI workflow are Sprint 0 deliverables. Confirm the exact commands against them once they exist. Also verify the image still builds:
+Larastan uses level 5 in `phpstan.neon.dist`. Also verify the image still builds:
 
 ```bash
 docker build -t slotlock:local .
@@ -545,42 +497,44 @@ docker build -t slotlock:local .
 ### 5.5 Commit and open a PR
 
 ```bash
-git add -A
-git commit -m "SLK-123: short description"
+git add -- path/to/changed-file
+git commit -m "feat(SLK-123): short description"
 git push -u origin kryss/SLK-123/short-description
 ```
 
-The README only requires the ticket key in the branch name and the PR title. The `SLK-123: ...` commit message format is a suggested convention, not a stated rule.
+Use Conventional Commits. Husky checks for the branch’s Jira key in the commit message and limits the subject to 74 characters. See the [Husky guide](docs/husky.md).
 
-Open the PR **into `dev`**, with the ticket key in the title, for example `SLK-123: Add availability calendar query`. Include what changed, how you tested it, and any config or secret changes (and confirm Infisical was updated).
+Open the PR **into `dev`**, with the ticket key in the title, for example `SLK-123: Add availability calendar query`. Include what changed, how you tested it, and any config or secret changes. When adding a variable, confirm the corresponding Infisical values were provisioned.
 
 ### 5.6 Pass CI and review
 
-Every PR runs:
+Full CI on `dev` and `main` includes:
 
 1. Code style (Laravel Pint)
 2. Static analysis (Larastan)
-3. Tests against a MongoDB **replica set**, including concurrency tests
+3. Pest against a MongoDB **replica set** and Redis
 4. Docker build
+5. Shell, configuration, commit, secret, and dependency checks
 
-You need one review and a green pipeline before merging.
+Wait for the required review and green checks before merging. The PR base check also covers `staging`. Verify the live branch-protection requirements and the applicable workflow runs for each promotion.
 
 > **Do not work around CI.** If tests pass locally but fail in CI, suspect environment differences first (replica set state, timing, test DB isolation), not the pipeline.
 
 ### 5.7 Environments and deployment
 
-| Branch | Deploys to | Gate |
+| Branch | Purpose | Gate |
 | --- | --- | --- |
-| `dev` | Staging (Render) | Merge after green CI and review |
-| `main` | Production (Render) | **Manual approval** after merge |
+| `dev` | Canonical integration branch | Feature PR review and green CI |
+| `staging` | Staging verification | Promotion PR from `dev` |
+| `main` | Production release | Promotion PR from `staging` after explicit approval |
 
 Typical flow:
 
-1. Your PR merges to `dev`, which auto-deploys to staging.
-2. Verify your change on staging using the staging environment's secrets.
-3. Promote `dev` to `main` via a PR. Production deploys after manual approval.
+1. Your feature PR merges into `dev` after review and CI.
+2. Review all included changes and open a promotion PR from `dev` to `staging`. Verify staging readiness and applicable checks with Kristian.
+3. After explicit approval, open a promotion PR from `staging` to `main`. Confirm Render’s deployment mapping and approvals with Kristian.
 
-> **Definition of Done:** acceptance criteria met, tests passing, reviewed, and **deployed to staging**. A merged PR that has not been verified on staging is not done.
+> **Definition of Done:** acceptance criteria met, tests passing, reviewed, and deployed to and verified on staging when applicable.
 
 ### 5.8 Common pitfalls
 
@@ -596,7 +550,7 @@ Reusable agent skills live in `.agents/skills/<name>/SKILL.md`. When a request m
 
 | Skill | Path | What it does | Trigger |
 | --- | --- | --- | --- |
-| `create-pr` | `.agents/skills/create-pr/SKILL.md` | Creates a GitHub pull request for the current branch with the `gh` CLI: runs Pint/Larastan/tests/Docker build (normal path), pushes, opens the PR into `dev` (title has the Jira ticket key when the branch has one; docs/ignore-only changes go direct), and reports CI status. Never merges, never pushes to `main` directly. | "create a PR", "open a PR", "raise a PR" |
+| `create-pr` | `.agents/skills/create-pr/SKILL.md` | Creates a GitHub pull request for the current branch with the `gh` CLI: runs Pint/Larastan/tests/Docker build (normal path), pushes, opens the PR into `dev` (title has the Jira ticket key when the branch has one; docs/ignore-only changes can use the PR fast path), and reports CI status. Never merges, never pushes to `main` directly. | "create a PR", "open a PR", "raise a PR" |
 | `auto-commit` | `.agents/skills/auto-commit/SKILL.md` | Commits the current working-tree changes with a concise message when a task is finished. | "commit", "done", "wrap up", "save progress" |
 
 **Prerequisite:** `gh auth login` once (needs `repo` scope), with `git` installed. See `SETUP.md` for tooling versions.
@@ -608,62 +562,60 @@ Notes:
 
 ## Troubleshooting
 
-For MongoDB startup or replica set errors, check container health first with `docker compose ps mongo`. To see the latest probe output, run:
+For MongoDB startup or replica set errors, check container health first with `sh scripts/compose.sh ps mongo`. To see the latest probe output, run:
 
 ```bash
-docker inspect --format '{{json .State.Health}}' "$(docker compose ps -q mongo)"
+docker inspect --format '{{json .State.Health}}' "$(sh scripts/compose.sh ps -q mongo)"
 ```
 
-**Destructive reset:** `docker compose down -v` deletes persistent database volumes for this Compose project, including MongoDB documents and replica set metadata. Use it only when intentionally resetting disposable local data.
+**Destructive reset:** `sh scripts/compose.sh down --volumes` deletes persistent database volumes for this Compose project, including MongoDB documents and replica set metadata. Use it only when intentionally resetting disposable local data.
 
 | Symptom | Likely cause | Fix |
 | --- | --- | --- |
 | "Transaction numbers are only allowed on a replica set member or mongos" | Standalone `mongod`, or the replica set was never initiated | Check MongoDB health and logs from Phase 2. Confirm `MONGODB_URI` includes `replicaSet=rs0`. |
 | Server selection timeout from the app, but `mongosh` from the host works | Replica set member host was set to `localhost:27017` | Check the probe output for the configured member address. The expected address is `mongo:27017`. Preserve the volume if it contains data you need. |
 | `rs.status()` says no replset config has been received | Automatic initialization is pending or failed | Check the health probe output for initialization errors. The probe initializes an uninitialized set and reports healthy after the member becomes PRIMARY. |
-| Transient transaction or write conflict errors surface as 500s | Missing or incomplete retry loop | Retry transient errors with a bound; map exhaustion to a conflict response |
-| "No application encryption key has been specified" | `APP_KEY` missing | `key:generate --show`, store the value in Infisical `dev` or `.env` |
+| Transient transaction or write conflict errors surface as 500s | Missing or incomplete retry loop | In the future booking flow, retry transient errors with a bound and return a retryable busy response on exhaustion. |
+| "No application encryption key has been specified" | `APP_KEY` missing | Follow [local key generation](docs/local-setup.md#generate-the-local-application-key). |
 | `infisical run` fails with an auth or project error | Not logged in, or `infisical init` not run | `infisical login`, then `infisical init`; check the environment flag |
-| Port already in use (27017, 6379, 1025, 8025) | A local service holds the port | Stop it or change the host port mapping in Compose |
-| Concurrency test passes alone, fails in CI | Replica set not initiated in CI, or fixtures not committed for worker processes | Check that the Compose startup step waits for MongoDB health. See the test skeleton notes in Phase 3. |
+| Port already in use (27018, 6379, 1025, 8025, 8000, 5173) | A local service holds the port | Use the [port checks](docs/local-setup.md#3-run-preflight-and-build). For isolated verification, choose a separate host or VM if the ports are occupied. |
+| Concurrency test passes alone, fails in CI | Replica set not initiated in CI, or fixtures not committed for worker processes | For the future concurrency suite, verify PRIMARY readiness and see the shared-fixture notes in Phase 3. |
 
 ## Who to ask
 
-The README names no owners. Fill in names when you know them.
-
 | Topic | Ask | Name |
 | --- | --- | --- |
-| Jira access and sprint scope | Product owner or scrum lead | To fill in |
-| Infisical access and secrets | Team lead or admin | To fill in |
-| Render and deploy approvals | Whoever approves production deploys | To fill in |
-| ADR-008 and booking-lock design review | Lead architect | To fill in |
+| Jira access and sprint scope | Product owner or scrum lead | Kristian |
+| Infisical access and secrets | Team lead or admin | Kristian |
+| Render and deploy approvals | Whoever approves production deploys | Kristian |
+| ADR-008 and booking-lock design review | Lead architect | Kristian |
 
 ---
 
 ## Quick reference
 
 ```bash
-# Start / stop
-docker compose up -d
-docker compose down
+# Start / stop (after local configuration, preflight, build, and key setup)
+sh scripts/compose.sh up -d --wait
+sh scripts/compose.sh down
 
 # With Infisical secrets
-infisical run --env=dev -- docker compose up -d
+SECRETS_SOURCE=infisical INFISICAL_ENV=dev sh scripts/compose.sh up -d --wait
 
 # App
-docker compose exec app php artisan migrate
-docker compose exec app php artisan db:seed
-docker compose exec app php artisan test
+sh scripts/compose.sh exec -T app php artisan slotlock:indexes --no-interaction
+sh scripts/compose.sh exec -T app php artisan db:seed --no-interaction
+sh scripts/compose.sh exec -T -e APP_ENV=testing -e MONGODB_DATABASE=slotlock_test app php artisan test
 
 # Quality
-docker compose exec app ./vendor/bin/pint
-docker compose exec app ./vendor/bin/phpstan analyse
+sh scripts/compose.sh exec -T app composer run lint
+sh scripts/compose.sh exec -T app composer run analyse
 ```
 
 **Day 1 checklist**
 
-- [ ] Tools installed, repo cloned, Infisical `dev` access working (or `.env` created)
+- [ ] Tools installed, repo cloned, and Infisical `dev` or local configuration selected
 - [ ] Stack running; replica set shows `PRIMARY`
-- [ ] Tests run locally (or you know which Sprint 0 task blocks them)
-- [ ] Read the project plan and ADR index
+- [ ] Health and Mailpit smoke checks passed, and tests run against `slotlock_test`
+- [ ] Read the project plan and know where to find the ADR-008 spike requirements
 - [ ] Picked or been assigned your first `SLK-XXX` ticket
