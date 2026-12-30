@@ -29,7 +29,7 @@ class BookingLockGuardTest extends TestCase
         $this->mongodb->getCollection('space_locks')->deleteMany([]);
 
         $guard = new BookingLockGuard($this->mongodb);
-        $this->assertEquals('inserted', $guard->attempt('space-1', Carbon::parse('2026-12-29 10:00:00Z'), Carbon::parse('2026-12-29 11:00:00Z')));
+        $this->assertEquals(BookingLockGuard::RESULT_INSERTED, $guard->attempt('space-1', Carbon::parse('2026-12-29 10:00:00Z'), Carbon::parse('2026-12-29 11:00:00Z')));
         $this->assertEquals(1, $this->mongodb->table('bookings')->count());
     }
 
@@ -40,7 +40,7 @@ class BookingLockGuardTest extends TestCase
 
         $guard = new BookingLockGuard($this->mongodb);
         $guard->attempt('space-1', Carbon::parse('2026-12-29 10:00:00Z'), Carbon::parse('2026-12-29 11:00:00Z'));
-        $this->assertEquals('conflict', $guard->attempt('space-1', Carbon::parse('2026-12-29 10:30:00Z'), Carbon::parse('2026-12-29 11:30:00Z')));
+        $this->assertEquals(BookingLockGuard::RESULT_CONFLICT, $guard->attempt('space-1', Carbon::parse('2026-12-29 10:30:00Z'), Carbon::parse('2026-12-29 11:30:00Z')));
         $this->assertEquals(1, $this->mongodb->table('bookings')->count());
     }
 
@@ -51,11 +51,11 @@ class BookingLockGuardTest extends TestCase
 
         $guard = new BookingLockGuard($this->mongodb);
         $guard->attempt('space-1', Carbon::parse('2026-12-29 10:00:00Z'), Carbon::parse('2026-12-29 11:00:00Z'));
-        $this->assertEquals('inserted', $guard->attempt('space-1', Carbon::parse('2026-12-29 11:00:00Z'), Carbon::parse('2026-12-29 12:00:00Z')));
+        $this->assertEquals(BookingLockGuard::RESULT_INSERTED, $guard->attempt('space-1', Carbon::parse('2026-12-29 11:00:00Z'), Carbon::parse('2026-12-29 12:00:00Z')));
         $this->assertEquals(2, $this->mongodb->table('bookings')->count());
     }
 
-    public function test_reports_busy_and_leaves_the_stale_lock_in_place_when_a_stale_lock_exists(): void
+    public function test_reports_busy_and_leaves_a_fresh_lock_in_place(): void
     {
         $this->mongodb->getCollection('bookings')->deleteMany([]);
         $this->mongodb->getCollection('space_locks')->deleteMany([]);
@@ -66,8 +66,23 @@ class BookingLockGuardTest extends TestCase
         ]);
 
         $guard = new BookingLockGuard($this->mongodb);
-        $this->assertEquals('busy', $guard->attempt('space-1', Carbon::parse('2026-12-29 10:00:00Z'), Carbon::parse('2026-12-29 11:00:00Z')));
+        $this->assertEquals(BookingLockGuard::RESULT_BUSY, $guard->attempt('space-1', Carbon::parse('2026-12-29 10:00:00Z'), Carbon::parse('2026-12-29 11:00:00Z')));
         $this->assertEquals(1, $this->mongodb->getCollection('space_locks')->countDocuments(['_id' => 'space-1']));
+    }
+
+    public function test_clears_a_stale_lock_and_inserts(): void
+    {
+        $this->mongodb->getCollection('bookings')->deleteMany([]);
+        $this->mongodb->getCollection('space_locks')->deleteMany([]);
+
+        $this->mongodb->getCollection('space_locks')->insertOne([
+            '_id' => 'space-1',
+            'acquired_at' => new UTCDateTime((int) ((microtime(true) - 120) * 1000)),
+        ]);
+
+        $guard = new BookingLockGuard($this->mongodb);
+        $this->assertEquals(BookingLockGuard::RESULT_INSERTED, $guard->attempt('space-1', Carbon::parse('2026-12-29 10:00:00Z'), Carbon::parse('2026-12-29 11:00:00Z')));
+        $this->assertEquals(0, $this->mongodb->getCollection('space_locks')->countDocuments(['_id' => 'space-1']));
     }
 
     public function test_inserts_after_a_stale_lock_is_cleared(): void
@@ -82,7 +97,7 @@ class BookingLockGuardTest extends TestCase
         $this->mongodb->getCollection('space_locks')->deleteOne(['_id' => 'space-1']);
 
         $guard = new BookingLockGuard($this->mongodb);
-        $this->assertEquals('inserted', $guard->attempt('space-1', Carbon::parse('2026-12-29 10:00:00Z'), Carbon::parse('2026-12-29 11:00:00Z')));
+        $this->assertEquals(BookingLockGuard::RESULT_INSERTED, $guard->attempt('space-1', Carbon::parse('2026-12-29 10:00:00Z'), Carbon::parse('2026-12-29 11:00:00Z')));
         $this->assertEquals(0, $this->mongodb->getCollection('space_locks')->countDocuments(['_id' => 'space-1']));
     }
 
@@ -111,7 +126,7 @@ class BookingLockGuardTest extends TestCase
         }
 
         $this->assertEquals(0, $this->mongodb->getCollection('space_locks')->countDocuments(['_id' => 'space-1']));
-        $this->assertEquals('inserted', $guard->attempt('space-1', Carbon::parse('2026-12-29 10:00:00Z'), Carbon::parse('2026-12-29 11:00:00Z')));
+        $this->assertEquals(BookingLockGuard::RESULT_INSERTED, $guard->attempt('space-1', Carbon::parse('2026-12-29 10:00:00Z'), Carbon::parse('2026-12-29 11:00:00Z')));
     }
 
     public function test_rejects_invalid_booking_window(): void
@@ -149,7 +164,7 @@ class BookingLockGuardTest extends TestCase
             }
         };
 
-        $this->assertEquals('inserted', $guard->attempt('space-1', Carbon::parse('2026-12-29 10:00:00Z'), Carbon::parse('2026-12-29 11:00:00Z')));
+        $this->assertEquals(BookingLockGuard::RESULT_INSERTED, $guard->attempt('space-1', Carbon::parse('2026-12-29 10:00:00Z'), Carbon::parse('2026-12-29 11:00:00Z')));
         $this->assertEquals(1, $this->mongodb->getCollection('space_locks')->countDocuments(['_id' => 'space-1', 'owner' => 'other-worker']));
     }
 }

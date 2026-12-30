@@ -31,6 +31,7 @@ Both `app` and `worker` receive the same explicit allowlist. Values come from In
 | `MAIL_FROM_ADDRESS` | No       | `local@example.test`                                             |
 | `SLOTLOCK_BOOKING_LOCK` | No   | `true`                                                           |
 | `SLOTLOCK_PROBE_HOLD_MS` | No  | `0`                                                              |
+| `SLOTLOCK_LOCK_TTL_SECONDS` | No | `30`                                                           |
 
 These defaults are for local development. Set environment-specific values in Infisical for staging and production. For local key generation, follow the [local key step](local-setup.md#generate-the-local-application-key). The local dev contract requires `SESSION_DRIVER=redis`. Coordinate hosted configuration with Kristian.
 

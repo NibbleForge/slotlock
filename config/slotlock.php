@@ -14,6 +14,17 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Lock TTL (seconds)
+    |--------------------------------------------------------------------------
+    |
+    | Maximum age of a lock before it is treated as stale and cleaned up.
+    | Set to 0 to disable stale-lock cleanup (not recommended).
+    |
+    */
+    'lock_ttl_seconds' => (int) env('SLOTLOCK_LOCK_TTL_SECONDS', 30),
+
+    /*
+    |--------------------------------------------------------------------------
     | Probe Hold Time
     |--------------------------------------------------------------------------
     |

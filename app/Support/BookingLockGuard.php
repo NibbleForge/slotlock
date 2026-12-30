@@ -11,6 +11,12 @@ use MongoDB\Laravel\Connection;
 
 class BookingLockGuard
 {
+    public const RESULT_BUSY = 'busy';
+
+    public const RESULT_CONFLICT = 'conflict';
+
+    public const RESULT_INSERTED = 'inserted';
+
     private const MAX_RETRIES = 10;
 
     private const RETRY_DELAY_MS = 5;
@@ -29,7 +35,7 @@ class BookingLockGuard
 
         $token = $this->acquireLock($spaceId);
         if ($token === null) {
-            return 'busy';
+            return self::RESULT_BUSY;
         }
 
         try {
@@ -51,7 +57,7 @@ class BookingLockGuard
             $this->transactionHook();
 
             if ($overlap) {
-                return 'conflict';
+                return self::RESULT_CONFLICT;
             }
 
             $this->maybeHold();
@@ -63,7 +69,7 @@ class BookingLockGuard
                 'created_at' => now('UTC'),
             ]);
 
-            return 'inserted';
+            return self::RESULT_INSERTED;
         });
     }
 
@@ -104,6 +110,9 @@ class BookingLockGuard
                 if (! $isDuplicate) {
                     throw $e;
                 }
+                if ($this->clearStaleLock($spaceId)) {
+                    continue;
+                }
                 if ($i < self::MAX_RETRIES - 1) {
                     usleep(self::RETRY_DELAY_MS * 1000);
                 }
@@ -111,6 +120,22 @@ class BookingLockGuard
         }
 
         return null;
+    }
+
+    private function clearStaleLock(string $spaceId): bool
+    {
+        $ttlSeconds = (int) config('slotlock.lock_ttl_seconds', 30);
+        if ($ttlSeconds <= 0) {
+            return false;
+        }
+
+        $cutoff = new UTCDateTime((int) ((microtime(true) - $ttlSeconds) * 1000));
+        $result = $this->connection->getCollection('space_locks')->deleteOne([
+            '_id' => $spaceId,
+            'acquired_at' => ['$lte' => $cutoff],
+        ]);
+
+        return $result->getDeletedCount() > 0;
     }
 
     private function releaseLock(string $spaceId, string $token): void
