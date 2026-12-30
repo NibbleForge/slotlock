@@ -1,4 +1,4 @@
-FROM php:8.4-cli@sha256:d651ca5519da2540f5c7c90488f6e6296a8a768abe6d379a6f53b73d5c413b89 AS build
+FROM php:8.6-cli@sha256:a0db6ef9e38b73a8f87ea30c1797bbb7425f4213488c98d43a25d989916b0a50 AS build
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential=12.12 git=1:2.47.3-0+deb13u1 unzip=6.0-29+deb13u1 libssl-dev=3.5.10-1~deb13u1 \
@@ -23,7 +23,7 @@ RUN composer install --no-interaction --optimize-autoloader --no-dev --no-script
 RUN npm ci && npm run build
 
 # --- runtime image ---
-FROM php:8.4-cli@sha256:d651ca5519da2540f5c7c90488f6e6296a8a768abe6d379a6f53b73d5c413b89
+FROM php:8.6-cli@sha256:a0db6ef9e38b73a8f87ea30c1797bbb7425f4213488c98d43a25d989916b0a50
 
 # hadolint ignore=DL3008
 RUN apt-get update && apt-get install -y --no-install-recommends libssl3t64 \
