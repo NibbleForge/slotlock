@@ -2,6 +2,7 @@ FROM php:8.4-cli@sha256:d651ca5519da2540f5c7c90488f6e6296a8a768abe6d379a6f53b73d
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential=12.12 git=1:2.47.3-0+deb13u1 unzip=6.0-29+deb13u1 libssl-dev=3.5.10-1~deb13u1 \
+ && if ! command -v pecl >/dev/null 2>&1; then php -r "copy('https://pear.php.net/install-pear.phar','/tmp/go-pear.phar');" && php /tmp/go-pear.phar && rm -f /tmp/go-pear.phar; fi \
  && pecl install mongodb-2.6.0 redis-6.4.0 \
  && docker-php-ext-enable mongodb redis \
  && docker-php-ext-install pcntl posix \
@@ -37,12 +38,12 @@ WORKDIR /var/www/html
 COPY --from=build --chown=app:app /var/www/html /var/www/html
 RUN rm -rf /var/www/html/node_modules
 
-USER app
+USER 1000
 
 EXPOSE 8000
 
 HEALTHCHECK --interval=10s --timeout=5s --start-period=10s --retries=5 \
-  CMD php -r "exit(str_contains((@get_headers('http://127.0.0.1:8000/health') ?: [''])[0], '200') ? 0 : 1);"
+  CMD ["php", "-r", "exit(str_contains((@get_headers('http://127.0.0.1:8000/health') ?: [''])[0], '200') ? 0 : 1);"]
 
 # shortcut: PHP built-in server is single-process, suitable for local/dev only; use php-fpm behind a reverse proxy for production.
 CMD ["sh", "-c", "php artisan package:discover --ansi && exec php -S 0.0.0.0:8000 -t public public/index.php"]
