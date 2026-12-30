@@ -43,4 +43,5 @@ EXPOSE 8000
 HEALTHCHECK --interval=10s --timeout=5s --start-period=10s --retries=5 \
   CMD php -r "exit(str_contains((@get_headers('http://127.0.0.1:8000/health') ?: [''])[0], '200') ? 0 : 1);"
 
-CMD ["sh", "-c", "php artisan package:discover --ansi && php artisan serve --host=0.0.0.0 --port=8000"]
+# shortcut: PHP built-in server is single-process, suitable for local/dev only; use php-fpm behind a reverse proxy for production.
+CMD ["sh", "-c", "php artisan package:discover --ansi && exec php -S 0.0.0.0:8000 -t public public/index.php"]
