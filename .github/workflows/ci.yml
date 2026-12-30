@@ -291,6 +291,15 @@ jobs:
       - name: Build Docker image
         run: docker build -t slotlock:ci .
 
+      - name: Scan Docker image
+        uses: aquasecurity/trivy-action@915b19bbe73b92a6cf82a1bc12b087c9a19a5fe2 # v0.28.0
+        with:
+          scan-type: image
+          image-ref: slotlock:ci
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+          ignore-unfixed: true
+
   # +----------------------------------------------------------+
   # | AUDIT                                                    |
   # | Dependency audit (fail on high/critical only)            |

@@ -8,3 +8,10 @@
 vendor/
 node_modules/
 public/build/
+
+tests/
+docs/
+storage/
+bootstrap/cache/
+.github/
+*.md

@@ -1,7 +1,7 @@
 FROM php:8.4-cli@sha256:d651ca5519da2540f5c7c90488f6e6296a8a768abe6d379a6f53b73d5c413b89 AS build
 
-RUN apt-get update && apt-get install -y build-essential git unzip libssl-dev \
- && pecl install mongodb redis \
+RUN apt-get update && apt-get install -y --no-install-recommends build-essential git unzip libssl-dev \
+ && pecl install mongodb-2.6.0 redis-6.4.0 \
  && docker-php-ext-enable mongodb redis \
  && docker-php-ext-install pcntl posix \
  && rm -rf /var/lib/apt/lists/*
@@ -23,7 +23,7 @@ RUN npm ci && npm run build
 # --- runtime image ---
 FROM php:8.4-cli@sha256:d651ca5519da2540f5c7c90488f6e6296a8a768abe6d379a6f53b73d5c413b89
 
-RUN apt-get update && apt-get install -y libssl3 \
+RUN apt-get update && apt-get install -y --no-install-recommends libssl3t64 \
  && rm -rf /var/lib/apt/lists/* \
  && useradd -m -u 1000 app
 
@@ -38,5 +38,8 @@ RUN rm -rf /var/www/html/node_modules
 USER app
 
 EXPOSE 8000
+
+HEALTHCHECK --interval=10s --timeout=5s --start-period=10s --retries=5 \
+  CMD php -r "exit(str_contains((@get_headers('http://127.0.0.1:8000/health') ?: [''])[0], '200') ? 0 : 1);"
 
 CMD ["sh", "-c", "php artisan package:discover --ansi && php artisan serve --host=0.0.0.0 --port=8000"]
