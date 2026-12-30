@@ -7,7 +7,7 @@ Accepted — spike proof pending CI.
 Check-then-insert inside a transaction is unsafe under concurrent writes. MongoDB transactions do not provide predicate locks across arbitrary intervals. We need a serialization point per space.
 
 ## Decision
-Serialize all booking writes for one space through a dedicated `space_locks` collection. One document per space (`_id = space_id`). Acquire by `insertOne` (unique `_id`); release by `deleteOne` in `finally`. Inside the lock, run the overlap query and insert in the same transaction. Retry acquisition up to 10 times with 5 ms backoff; on exhaustion return `BookingBusy` (retryable, not "slot taken").
+Serialize all booking writes for one space through a dedicated `space_locks` collection. One document per space (`_id = space_id`). Acquire by `insertOne` (unique `_id`) with an owner token; release by `deleteOne` in `finally` only when the owner token matches. Inside the lock, run the overlap query and insert in the same transaction. Retry acquisition up to 10 times with 5 ms backoff; on exhaustion return `busy` (retryable, not "slot taken").
 
 ## Rejected alternatives
 - Check-then-insert without lock: unsafe, proven by Task 4.

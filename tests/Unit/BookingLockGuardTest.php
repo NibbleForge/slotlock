@@ -70,7 +70,7 @@ class BookingLockGuardTest extends TestCase
         $this->assertEquals(1, $this->mongodb->getCollection('space_locks')->countDocuments(['_id' => 'space-1']));
     }
 
-    public function test_releases_the_lock_after_a_stale_lock_is_cleared(): void
+    public function test_inserts_after_a_stale_lock_is_cleared(): void
     {
         $this->mongodb->getCollection('bookings')->deleteMany([]);
         $this->mongodb->getCollection('space_locks')->deleteMany([]);
@@ -112,5 +112,44 @@ class BookingLockGuardTest extends TestCase
 
         $this->assertEquals(0, $this->mongodb->getCollection('space_locks')->countDocuments(['_id' => 'space-1']));
         $this->assertEquals('inserted', $guard->attempt('space-1', Carbon::parse('2026-12-29 10:00:00Z'), Carbon::parse('2026-12-29 11:00:00Z')));
+    }
+
+    public function test_rejects_invalid_booking_window(): void
+    {
+        $this->mongodb->getCollection('bookings')->deleteMany([]);
+        $this->mongodb->getCollection('space_locks')->deleteMany([]);
+
+        $guard = new BookingLockGuard($this->mongodb);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $guard->attempt('space-1', Carbon::parse('2026-12-29 11:00:00Z'), Carbon::parse('2026-12-29 10:00:00Z'));
+    }
+
+    public function test_does_not_release_someone_elses_lock(): void
+    {
+        $this->mongodb->getCollection('bookings')->deleteMany([]);
+        $this->mongodb->getCollection('space_locks')->deleteMany([]);
+
+        $guard = new class($this->mongodb) extends BookingLockGuard
+        {
+            public function __construct(private readonly Connection $db)
+            {
+                parent::__construct($db);
+            }
+
+            protected function transactionHook(): void
+            {
+                // Simulate lock stolen after stale-lock cleanup: replace with another owner.
+                $this->db->getCollection('space_locks')->deleteOne(['_id' => 'space-1']);
+                $this->db->getCollection('space_locks')->insertOne([
+                    '_id' => 'space-1',
+                    'owner' => 'other-worker',
+                    'acquired_at' => new UTCDateTime,
+                ]);
+            }
+        };
+
+        $this->assertEquals('inserted', $guard->attempt('space-1', Carbon::parse('2026-12-29 10:00:00Z'), Carbon::parse('2026-12-29 11:00:00Z')));
+        $this->assertEquals(1, $this->mongodb->getCollection('space_locks')->countDocuments(['_id' => 'space-1', 'owner' => 'other-worker']));
     }
 }

@@ -3,6 +3,8 @@
 namespace App\Support;
 
 use Carbon\Carbon;
+use Illuminate\Support\Str;
+use InvalidArgumentException;
 use MongoDB\BSON\UTCDateTime;
 use MongoDB\Driver\Exception\BulkWriteException;
 use MongoDB\Laravel\Connection;
@@ -17,19 +19,23 @@ class BookingLockGuard
 
     public function attempt(string $spaceId, Carbon $start, Carbon $end): string
     {
+        if ($spaceId === '' || $start >= $end) {
+            throw new InvalidArgumentException('Invalid booking window.');
+        }
+
         if (! filter_var(config('slotlock.booking_lock', true), FILTER_VALIDATE_BOOLEAN)) {
             return $this->checkAndInsert($spaceId, $start, $end);
         }
 
-        $locked = $this->acquireLock($spaceId);
-        if (! $locked) {
+        $token = $this->acquireLock($spaceId);
+        if ($token === null) {
             return 'busy';
         }
 
         try {
             return $this->checkAndInsert($spaceId, $start, $end);
         } finally {
-            $this->releaseLock($spaceId);
+            $this->releaseLock($spaceId, $token);
         }
     }
 
@@ -69,21 +75,23 @@ class BookingLockGuard
     private function maybeHold(): void
     {
         $holdMs = (int) config('slotlock.probe_hold_ms', 0);
-        if ($holdMs > 0) {
+        if ($holdMs > 0 && app()->environment('local', 'testing')) {
             usleep($holdMs * 1000);
         }
     }
 
-    private function acquireLock(string $spaceId): bool
+    private function acquireLock(string $spaceId): ?string
     {
         for ($i = 0; $i < self::MAX_RETRIES; $i++) {
+            $token = (string) Str::uuid();
             try {
                 $this->connection->getCollection('space_locks')->insertOne([
                     '_id' => $spaceId,
+                    'owner' => $token,
                     'acquired_at' => new UTCDateTime,
                 ]);
 
-                return true;
+                return $token;
             } catch (BulkWriteException $e) {
                 $writeErrors = $e->getWriteResult()->getWriteErrors();
                 $isDuplicate = false;
@@ -102,11 +110,14 @@ class BookingLockGuard
             }
         }
 
-        return false;
+        return null;
     }
 
-    private function releaseLock(string $spaceId): void
+    private function releaseLock(string $spaceId, string $token): void
     {
-        $this->connection->getCollection('space_locks')->deleteOne(['_id' => $spaceId]);
+        $this->connection->getCollection('space_locks')->deleteOne([
+            '_id' => $spaceId,
+            'owner' => $token,
+        ]);
     }
 }
