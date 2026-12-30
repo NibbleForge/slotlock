@@ -1,6 +1,5 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /*
@@ -14,8 +13,10 @@ use Tests\TestCase;
 |
 */
 
+// MongoDB tests manage their own transactions and cleanup; wrapping every
+// test in a database transaction (RefreshDatabase) breaks transaction tests
+// and hides uncommitted writes from raw collection reads.
 pest()->extend(TestCase::class)
-    ->use(RefreshDatabase::class)
     ->in('Feature', 'Unit');
 
 /*
