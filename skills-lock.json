@@ -238,6 +238,13 @@
       "source": "mattpocock/skills",
       "sourceType": "github"
     },
+    "spec-review": {
+      "commit": "2289a75ec8a05e35664775f51336def092a8605a",
+      "computedHash": "d672b8fee4d3d5012be8dd525e8c106ea594b7301ed335bedf57907784e01248",
+      "skillPath": "skills/spec-review/SKILL.md",
+      "source": "rioffe/speccheck",
+      "sourceType": "github"
+    },
     "subagent-driven-development": {
       "commit": "522986dabe61efd8bee711a6ffe30df679cf6195",
       "computedHash": "a0ffb1420e28c615ca447f4c8c74f27da5b8668d725d3e27a83dcadcb8d7aa72",

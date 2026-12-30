@@ -1,6 +1,5 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /*
@@ -14,9 +13,11 @@ use Tests\TestCase;
 |
 */
 
+// MongoDB tests manage their own transactions and cleanup; wrapping every
+// test in a database transaction (RefreshDatabase) breaks transaction tests
+// and hides uncommitted writes from raw collection reads.
 pest()->extend(TestCase::class)
- // ->use(RefreshDatabase::class)
-    ->in('Feature');
+    ->in('Feature', 'Unit');
 
 /*
 |--------------------------------------------------------------------------
@@ -38,9 +39,8 @@ expect()->extend('toBeOne', function () {
 | Functions
 |--------------------------------------------------------------------------
 |
-| While Pest is very powerful out-of-the-box, you may have some testing code specific to your
-| project that you don't want to repeat in every file. Here you can also expose helpers as
-| global functions to help you to reduce the number of lines of code in your test files.
+| While Pest is very powerful out-of-the-box, you may extend the test framework
+| by defining functions in this file that may be used throughout the test files.
 |
 */
 
