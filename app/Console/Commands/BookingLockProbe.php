@@ -15,8 +15,11 @@ class BookingLockProbe extends Command
 
     protected $description = 'Attempt one guarded booking write (spike probe).';
 
-    public function handle(BookingLockGuard $guard): int
+    public function handle(): int
     {
+        /** @var Connection $conn */
+        $conn = DB::connection('mongodb');
+        $guard = new BookingLockGuard($conn);
         $spaceId = (string) $this->option('space-id');
         $start = $this->option('start');
         $end = $this->option('end');
@@ -41,9 +44,6 @@ class BookingLockProbe extends Command
 
             return self::FAILURE;
         }
-
-        /** @var Connection $conn */
-        $conn = DB::connection('mongodb');
 
         if ($this->option('force')) {
             if (! app()->environment('local', 'testing')) {
