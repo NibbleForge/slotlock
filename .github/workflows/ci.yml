@@ -332,6 +332,7 @@ jobs:
             echo "::error::composer audit did not produce JSON (exit $rc)"
             exit 1
           fi
+          # shellcheck disable=SC2016
           php -r '
           $d = json_decode(file_get_contents("/tmp/composer-audit.json"), true);
           if (!is_array($d)) { fwrite(STDERR, "Invalid composer audit JSON\n"); exit(1); }

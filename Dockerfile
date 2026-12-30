@@ -24,6 +24,7 @@ RUN npm ci && npm run build
 # --- runtime image ---
 FROM php:8.4-cli@sha256:d651ca5519da2540f5c7c90488f6e6296a8a768abe6d379a6f53b73d5c413b89
 
+# hadolint ignore=DL3008
 RUN apt-get update && apt-get install -y --no-install-recommends libssl3t64 \
  && rm -rf /var/lib/apt/lists/* \
  && useradd -m -u 1000 app
