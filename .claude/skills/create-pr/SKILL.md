@@ -60,6 +60,9 @@ Before Step 5 (push):
 
 - Default base is `staging` on `dev`, `main` on `staging`, otherwise `dev`. Only use another base if the user confirms it in Step 1.
 - If the user asks to target `main`, require explicit confirmation and warn: “Merging to `main` is usually done after staging verification (see README/ONBOARDING).” This skill still only opens the PR; it does not merge.
+- If the user asks to create a PR and the chosen base is not `dev`, direct the PR onto `dev` instead, unless the user explicitly confirms a different base in Step 1.
+- If the user asks to create a PR against `dev`, that PR is a promotion candidate: direct it onto `staging`, not `dev`, unless the user explicitly confirms a different base in Step 1.
+- If the user asks to create a PR against `staging`, that PR is a promotion candidate: direct it onto `main`, not `staging`, unless the user explicitly confirms a different base in Step 1.
 - If the base has moved (`git rev-list --left-right --count HEAD...origin/<base>` shows the right side > 0): show counts, ask the user to continue or rebase by hand first. This skill does not rebase.
 - If the user chooses to rebase outside this skill, tell them the manual command pattern: `git fetch origin && git rebase origin/<base>` (resolve conflicts, then re-run checks). Do not execute it here.
 
