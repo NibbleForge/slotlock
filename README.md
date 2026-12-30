@@ -110,6 +110,7 @@ The planned design stores bookings as `[start, end)` UTC intervals and calls for
 - Tickets live in Jira. Branch names: `<name>/<type-or-ticket>/<short-desc>` (examples: `kryss/SLK-123/add-login`, `kryss/feat/add-login`)
 - PR titles include the ticket key
 - Full [CI](docs/ci.md) runs on PRs to `dev` and `main` and pushes to those branches. It includes Pint, Larastan, Pest with MongoDB `rs0` and Redis, Docker build, Gitleaks, dependency audits, and shell, configuration, and commit checks.
+- Before merging a Dependabot PR, follow the normal review process, confirm required CI checks pass, and review compatibility and changelogs.
 - `dev` is the canonical integration branch. Open feature PRs into `dev`, promote `dev` to `staging`, and promote `staging` to `main` after explicit approval. The [PR base check](.github/workflows/pr-base-check.yml) also runs on PRs to `staging`.
 - Before promotion, review the included changes and verify the applicable CI workflows and required GitHub checks. Confirm staging readiness and Render deployment approvals with Kristian.
 - Definition of Done: acceptance criteria met, tests passing, reviewed, and deployed to and verified on staging when applicable

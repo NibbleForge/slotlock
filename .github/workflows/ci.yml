@@ -29,13 +29,16 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Check out repository
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Check shell syntax
         run: sh -n scripts/preflight.sh
 
       - name: Run ShellCheck
         run: shellcheck scripts/preflight.sh tests/preflight.test.sh tests/config-contract.test.sh
+
+      - name: Lint workflows
+        uses: raven-actions/actionlint@e01d1ea33dd6a5ed517d95b4c0c357560ac6f518 # v2.1.1
 
       - name: Test preflight behavior
         run: sh tests/preflight.test.sh
@@ -50,20 +53,28 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Check out repository
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
       - name: Pull gitleaks image
         run: |
-          for i in 1 2 3; do
-            docker pull ghcr.io/gitleaks/gitleaks:v8.30.1 && break
+          for _ in 1 2 3; do
+            docker pull ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f && break
             echo "Pull failed, retrying in 10s..."
             sleep 10
           done
 
       - name: Run gitleaks
-        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f git /repo --redact
+
+      - name: Scan filesystem
+        run: |
+          docker run --rm -v "$PWD:/src" aquasec/trivy:0.58.2 fs /src \
+            --scanners vuln,misconfig,secret \
+            --severity HIGH,CRITICAL \
+            --exit-code 1 \
+            --ignore-unfixed
 
   # +----------------------------------------------------------+
   # | COMPLIANCE & SPEC                                        |
@@ -76,7 +87,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Check out repository
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
@@ -109,7 +120,7 @@ jobs:
         run: docker compose --env-file .env.ci -f "$COMPOSE_FILE_PATH" config --quiet
 
       - name: Set up Node
-        uses: actions/setup-node@v4.4.0
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
@@ -161,10 +172,10 @@ jobs:
       SESSION_DRIVER: redis
     steps:
       - name: Check out repository
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up PHP
-        uses: shivammathur/setup-php@2.41.0
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: '8.4'
           extensions: mongodb, redis
@@ -206,7 +217,7 @@ jobs:
 
       - name: Initiate replica set and wait for PRIMARY
         run: |
-          for i in $(seq 1 30); do
+          for _ in $(seq 1 30); do
             if docker exec ci-mongo mongosh --quiet --eval 'db.adminCommand({ ping: 1 }).ok' >/dev/null 2>&1; then break; fi
             sleep 1
           done
@@ -218,7 +229,7 @@ jobs:
               } else { throw e; }
             }
           '
-          for i in $(seq 1 60); do
+          for _ in $(seq 1 60); do
             state=$(docker exec ci-mongo mongosh --quiet --eval 'try { rs.status().myState; } catch (e) { print(0); }' 2>/dev/null || echo 0)
             if [ "$state" = "1" ]; then
               echo "MongoDB replica set rs0 is PRIMARY"
@@ -240,7 +251,7 @@ jobs:
           docker exec ci-redis redis-cli ping
 
       - name: Set up Node
-        uses: actions/setup-node@v4.4.0
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
@@ -268,10 +279,24 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Check out repository
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Lint Dockerfile
+        uses: hadolint/hadolint-action@54c9adbab1582c2ef04b2016b760714a4bfde3cf # v3.1.0
+        with:
+          dockerfile: Dockerfile
 
       - name: Build Docker image
         run: docker build -t slotlock:ci .
+
+      - name: Scan Docker image
+        run: |
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            aquasec/trivy:0.58.2 image slotlock:ci \
+            --severity HIGH,CRITICAL \
+            --exit-code 1 \
+            --ignore-unfixed
 
   # +----------------------------------------------------------+
   # | AUDIT                                                    |
@@ -283,16 +308,16 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Check out repository
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up PHP
-        uses: shivammathur/setup-php@2.41.0
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: '8.4'
           coverage: none
 
       - name: Set up Node
-        uses: actions/setup-node@v4.4.0
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
@@ -307,6 +332,7 @@ jobs:
             echo "::error::composer audit did not produce JSON (exit $rc)"
             exit 1
           fi
+          # shellcheck disable=SC2016
           php -r '
           $d = json_decode(file_get_contents("/tmp/composer-audit.json"), true);
           if (!is_array($d)) { fwrite(STDERR, "Invalid composer audit JSON\n"); exit(1); }
@@ -345,8 +371,8 @@ jobs:
       - name: Report checks not added yet
         run: |
           {
-            echo "### Not run yet"
-            echo "- No pending CI gates from SLK-19."
+            echo "### CI gates"
+            echo "- All required jobs reported above."
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Verify all required jobs succeeded
