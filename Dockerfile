@@ -27,6 +27,8 @@ FROM php:8.4-cli@sha256:d651ca5519da2540f5c7c90488f6e6296a8a768abe6d379a6f53b73d
 
 # hadolint ignore=DL3008
 RUN apt-get update && apt-get install -y --no-install-recommends libssl3t64 \
+ && apt-get remove --purge -y linux-libc-dev \
+ && apt-get autoremove --purge -y \
  && rm -rf /var/lib/apt/lists/* \
  && useradd -m -u 1000 app
 
