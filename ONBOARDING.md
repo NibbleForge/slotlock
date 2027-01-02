@@ -557,7 +557,7 @@ Reusable agent skills live in `.agents/skills/<name>/SKILL.md`. When a request m
 
 Notes:
 
-- `.agents/skills/` is the source. `.claude/skills/` is a copy for Claude Code. Change the source, then copy the change to `.claude/skills/` in the same PR.
+- `.agents/skills/` is the source. `.claude/skills/<name>` is a symlink to `../../.agents/skills/<name>`, so edits to the source are visible in both places. Do not replace the symlink with a real directory.
 - `create-pr` is a custom local skill. It is not in `skills-lock.json` on purpose. That file lists installed skills from other projects only (now: `ponytail`).
 
 ## Troubleshooting
