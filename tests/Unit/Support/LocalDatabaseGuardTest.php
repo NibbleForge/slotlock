@@ -1,6 +1,7 @@
 <?php
 
 use App\Support\LocalDatabaseGuard;
+use RuntimeException;
 use Tests\TestCase;
 
 it('allows safe local MongoDB configurations', function (
@@ -177,17 +178,23 @@ it('accepts required environment variables when all are present', function (): v
     $guard->assertRequiredEnvironment();
 })->throwsNoExceptions();
 
-it('exits when a required environment variable is missing', function (): void {
-    $script = implode(' ', [
-        'unset DB_CONNECTION;',
-        'php -r '.escapeshellarg(
-            'require "vendor/autoload.php"; (new App\\Support\\LocalDatabaseGuard)->assertRequiredEnvironment();'
-        ),
-        '2>&1',
-    ]);
+it('throws when a required environment variable is missing', function (): void {
+    $originalEnv = $_ENV['DB_CONNECTION'] ?? null;
+    $originalGetenv = getenv('DB_CONNECTION');
+    unset($_ENV['DB_CONNECTION']);
+    putenv('DB_CONNECTION');
 
-    exec($script, $output, $exitCode);
+    $guard = new LocalDatabaseGuard;
 
-    expect($exitCode)->toBe(1);
-    expect(implode("\n", $output))->toContain('Missing required variable: DB_CONNECTION');
+    try {
+        expect(fn () => $guard->assertRequiredEnvironment())
+            ->toThrow(RuntimeException::class, 'Missing required variable: DB_CONNECTION');
+    } finally {
+        if ($originalEnv !== null) {
+            $_ENV['DB_CONNECTION'] = $originalEnv;
+        }
+        if ($originalGetenv !== false) {
+            putenv("DB_CONNECTION=$originalGetenv");
+        }
+    }
 });
