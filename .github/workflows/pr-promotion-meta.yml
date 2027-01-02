@@ -64,10 +64,22 @@ jobs:
           fi
 
           echo "PR type handled: $HEAD -> $BASE"
+          is_bot=false
+          case "$AUTHOR" in *'[bot]') is_bot=true ;; esac
+
           if [ -n "$labels" ]; then
-            gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --add-assignee "$AUTHOR" --add-label "$labels"
-            echo "Assigned to $AUTHOR and labeled $labels."
+            if [ "$is_bot" = true ]; then
+              gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --add-label "$labels"
+              echo "Labeled $labels (skipped assignee for bot)."
+            else
+              gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --add-assignee "$AUTHOR" --add-label "$labels"
+              echo "Assigned to $AUTHOR and labeled $labels."
+            fi
           else
-            gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --add-assignee "$AUTHOR"
-            echo "Assigned to $AUTHOR (no label inferred)."
+            if [ "$is_bot" = true ]; then
+              echo "No label inferred and no assignee for bot; skipping."
+            else
+              gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --add-assignee "$AUTHOR"
+              echo "Assigned to $AUTHOR (no label inferred)."
+            fi
           fi
