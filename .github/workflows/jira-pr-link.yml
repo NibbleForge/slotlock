@@ -23,6 +23,7 @@ jobs:
           PR_URL: ${{ github.event.pull_request.html_url }}
           PR_TITLE: ${{ github.event.pull_request.title }}
           BRANCH: ${{ github.event.pull_request.head.ref }}
+          REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
 
@@ -57,10 +58,14 @@ jobs:
             exit 0
           fi
 
+          branch_url="https://github.com/${REPO}/tree/${BRANCH}"
+
           body=$(jq -n \
             --arg url "$PR_URL" \
             --arg num "$PR_NUMBER" \
             --arg desc "$pr_desc" \
+            --arg branch "$BRANCH" \
+            --arg branch_url "$branch_url" \
             '{
               body: {
                 type: "doc",
@@ -72,6 +77,13 @@ jobs:
                       {type: "text", text: "PR: "},
                       {type: "text", text: ("#" + $num), marks: [{type: "link", attrs: {href: $url}}]},
                       {type: "text", text: (" — " + $desc)}
+                    ]
+                  },
+                  {
+                    type: "paragraph",
+                    content: [
+                      {type: "text", text: "Branch: "},
+                      {type: "text", text: $branch, marks: [{type: "link", attrs: {href: $branch_url}}]}
                     ]
                   }
                 ]
