@@ -49,7 +49,6 @@ jobs:
           fi
 
           base_url="${JIRA_BASE_URL%/}"
-          comment_text="PR: ${PR_URL} (#${PR_NUMBER})"$'\n'"${pr_desc}"
 
           existing=$(curl -sS -f -u "$JIRA_EMAIL:$JIRA_API_TOKEN" \
             "$base_url/rest/api/3/issue/$ticket_key/comment?maxResults=100" 2>/dev/null || true)
