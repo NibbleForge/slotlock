@@ -25,6 +25,13 @@ RUN npm ci && npm run build
 # --- runtime image ---
 FROM php:8.4-cli@sha256:d651ca5519da2540f5c7c90488f6e6296a8a768abe6d379a6f53b73d5c413b89
 
+# linux-libc-dev is removed to clear Trivy CVEs reported against the
+# kernel headers shipped in the pinned runtime base image digest below.
+# Base image (keep in sync with the runtime FROM line): php:8.4-cli@sha256:d651ca5519da2540f5c7c90488f6e6296a8a768abe6d379a6f53b73d5c413b89
+# When the base image digest changes, re-check whether linux-libc-dev still
+# ships a vulnerable header and remove this line if it no longer does.
+# Safe to keep unconditionally: apt-get remove exits 0 when the package is
+# absent, so a base image that never shipped it is unaffected.
 # hadolint ignore=DL3008
 RUN apt-get update && apt-get install -y --no-install-recommends libssl3t64 \
  && apt-get remove --purge -y linux-libc-dev \
