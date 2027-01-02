@@ -16,11 +16,17 @@ RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm
 
 WORKDIR /var/www/html
 
-COPY . .
-
+# Install PHP deps first so source changes don't bust this layer.
+COPY composer.json composer.lock ./
 RUN composer install --no-interaction --optimize-autoloader --no-dev --no-scripts
 
-RUN npm ci && npm run build
+# Install JS deps first so source changes don't bust this layer.
+COPY package.json package-lock.json .npmrc ./
+RUN npm ci
+
+COPY . .
+
+RUN npm run build
 
 # --- runtime image ---
 FROM php:8.4-cli@sha256:d651ca5519da2540f5c7c90488f6e6296a8a768abe6d379a6f53b73d5c413b89
