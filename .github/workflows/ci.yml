@@ -289,8 +289,17 @@ jobs:
         with:
           dockerfile: Dockerfile
 
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
       - name: Build Docker image
-        run: docker build -t slotlock:ci .
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: slotlock:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
 
       - name: Scan Docker image
         run: |
