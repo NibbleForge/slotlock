@@ -1,6 +1,6 @@
 services:
   mongo:
-    image: mongo@sha256:409c6c0c62512e19f2b24460e17d5114ed147d555ef4b782d72c902cb816c81c
+    image: mongo@sha256:798193aa1672bb8afd04afd2d1cca5db88e9f2f4a269215e984fbb9ecebcdee5
     restart: unless-stopped
     command: ["--replSet", "rs0", "--bind_ip_all"]
     ports:
@@ -78,7 +78,7 @@ services:
       start_period: 5s
 
   mailpit:
-    image: axllent/mailpit@sha256:c96991d9bef73594c246d89ca81411d4e916f03e76a7d2d72fa2ab5dd3c9ce24
+    image: axllent/mailpit@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
     restart: unless-stopped
     deploy:
       resources:
@@ -155,7 +155,7 @@ services:
       - /tmp
       - /var/www/html/storage
       - /var/www/html/bootstrap/cache
-    command: ["php", "artisan", "queue:work", "--sleep=3", "--tries=3", "--max-time=3600"]
+    command: ["sh", "-c", "mkdir -p /var/www/html/storage/framework/cache/data /var/www/html/storage/framework/cache/locks /var/www/html/storage/framework/views /var/www/html/storage/framework/sessions /var/www/html/storage/logs /var/www/html/bootstrap/cache && exec php artisan queue:work --sleep=3 --tries=3 --max-time=3600"]
     deploy:
       resources:
         limits:

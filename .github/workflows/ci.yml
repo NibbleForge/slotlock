@@ -34,11 +34,14 @@ jobs:
       - name: Check shell syntax
         run: sh -n scripts/preflight.sh
 
+      - name: Check skill mirrors
+        run: bash scripts/check-skill-mirrors.sh
+
       - name: Run ShellCheck
         run: shellcheck scripts/preflight.sh tests/preflight.test.sh tests/config-contract.test.sh
 
       - name: Lint workflows
-        uses: raven-actions/actionlint@e01d1ea33dd6a5ed517d95b4c0c357560ac6f518 # v2.1.1
+        uses: raven-actions/actionlint@b2c081142d48083ced1b35912160cab58b91b816 # v2.3.0
 
       - name: Test preflight behavior
         run: sh tests/preflight.test.sh
@@ -120,7 +123,7 @@ jobs:
         run: docker compose --env-file .env.ci -f "$COMPOSE_FILE_PATH" config --quiet
 
       - name: Set up Node
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -251,7 +254,7 @@ jobs:
           docker exec ci-redis redis-cli ping
 
       - name: Set up Node
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -282,7 +285,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Lint Dockerfile
-        uses: hadolint/hadolint-action@54c9adbab1582c2ef04b2016b760714a4bfde3cf # v3.1.0
+        uses: hadolint/hadolint-action@06be81baf89a55ffd0e24b8f04a4185738dd3387 # v3.5.0
         with:
           dockerfile: Dockerfile
 
@@ -317,7 +320,7 @@ jobs:
           coverage: none
 
       - name: Set up Node
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
