@@ -34,6 +34,9 @@ jobs:
       - name: Check shell syntax
         run: sh -n scripts/preflight.sh
 
+      - name: Check skill mirrors
+        run: bash scripts/check-skill-mirrors.sh
+
       - name: Run ShellCheck
         run: shellcheck scripts/preflight.sh tests/preflight.test.sh tests/config-contract.test.sh
 
