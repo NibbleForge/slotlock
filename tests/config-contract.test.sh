@@ -33,3 +33,11 @@ for name in DB_CONNECTION MONGODB_URI MONGODB_DATABASE REDIS_HOST CACHE_STORE QU
     printf 'PASS: %s (%s) rejected\n' "$name" "$mode"
   done
 done
+
+# REDIS_PASSWORD: empty means no auth; no magic "null" sentinel (DEBT-03).
+# Scan every REDIS_PASSWORD comparison, including the escaped healthcheck form.
+if grep -n 'REDIS_PASSWORD' "$repo/docker-compose.yml" | grep -q '!=.*null'; then
+  echo 'FAIL: docker-compose.yml still uses magic "null" REDIS_PASSWORD sentinel' >&2
+  exit 1
+fi
+echo 'PASS: docker-compose.yml has no REDIS_PASSWORD null sentinel'
