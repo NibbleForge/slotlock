@@ -1,0 +1,95 @@
+name: Jira PR link
+
+on:
+  pull_request:
+    types: [opened, reopened, edited]
+    branches: [dev, staging, main]
+
+permissions:
+  contents: read
+
+jobs:
+  link-pr:
+    name: Link PR to Jira
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Link PR to Jira ticket
+        env:
+          JIRA_BASE_URL: ${{ secrets.JIRA_BASE_URL }}
+          JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
+          JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          set -euo pipefail
+
+          ticket_keys=$(printf '%s\n' "$BRANCH" | grep -Eoi '[A-Z]{2,}-[0-9]+' | sort -u || true)
+          key_count=$(printf '%s\n' "$ticket_keys" | sed '/^$/d' | wc -l | tr -d ' ')
+          if [ "$key_count" -eq 0 ]; then
+            echo "No ticket key in branch name. Skipping Jira PR link."
+            exit 0
+          fi
+          if [ "$key_count" -gt 1 ]; then
+            echo "::error::More than one ticket key in branch name ($ticket_keys). Cannot pick one."
+            exit 1
+          fi
+          ticket_key="$ticket_keys"
+
+          if [ -z "${JIRA_BASE_URL:-}" ] || [ -z "${JIRA_EMAIL:-}" ] || [ -z "${JIRA_API_TOKEN:-}" ]; then
+            echo "::notice::Jira secrets are missing. Add JIRA_BASE_URL, JIRA_EMAIL, JIRA_API_TOKEN to GitHub Actions secrets."
+            exit 0
+          fi
+
+          pr_desc=$(printf '%s\n' "$PR_TITLE" | sed -E 's#^[A-Z]{2,}-[0-9]+:[[:space:]]*##; s#^[A-Z]{2,}-[0-9]+##' | awk '{$1=$1;print}' | tr '[:upper:]' '[:lower:]')
+          if [ -z "$pr_desc" ]; then
+            pr_desc=$(printf '%s\n' "$PR_TITLE" | awk '{$1=$1;print}' | tr '[:upper:]' '[:lower:]')
+          fi
+
+          base_url="${JIRA_BASE_URL%/}"
+          comment_text="PR: ${PR_URL} (#${PR_NUMBER})"$'\n'"${pr_desc}"
+
+          existing=$(curl -sS -f -u "$JIRA_EMAIL:$JIRA_API_TOKEN" \
+            "$base_url/rest/api/3/issue/$ticket_key/comment?maxResults=100" 2>/dev/null || true)
+          if printf '%s' "$existing" | grep -qF "${PR_URL}"; then
+            echo "Jira comment for PR #${PR_NUMBER} already exists on ${ticket_key}. Skipping."
+            exit 0
+          fi
+
+          body=$(jq -n \
+            --arg url "$PR_URL" \
+            --arg num "$PR_NUMBER" \
+            --arg desc "$pr_desc" \
+            '{
+              body: {
+                type: "doc",
+                version: 1,
+                content: [
+                  {
+                    type: "paragraph",
+                    content: [
+                      {type: "text", text: "PR: "},
+                      {type: "text", text: ("#" + $num), marks: [{type: "link", attrs: {href: $url}}]},
+                      {type: "text", text: (" — " + $desc)}
+                    ]
+                  }
+                ]
+              }
+            }')
+
+          http_code=$(curl -sS -o /tmp/jira-comment-response.json -w "%{http_code}" -X POST \
+            -H "Content-Type: application/json" \
+            -u "$JIRA_EMAIL:$JIRA_API_TOKEN" \
+            --data "$body" \
+            "$base_url/rest/api/3/issue/$ticket_key/comment" || true)
+
+          if [ "$http_code" -ge 200 ] && [ "$http_code" -lt 300 ]; then
+            echo "Posted PR link comment to ${ticket_key}."
+            exit 0
+          fi
+
+          echo "::error::Failed to post Jira PR comment for ${ticket_key} (HTTP ${http_code})."
+          echo "PR URL: ${PR_URL}"
+          exit 1
