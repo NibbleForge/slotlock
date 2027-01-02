@@ -1,0 +1,23 @@
+# Path-based labels applied automatically by .github/workflows/labeler.yml
+documentation:
+  - "docs/**"
+  - "*.md"
+
+tests:
+  - "tests/**"
+
+ci:
+  - ".github/workflows/**"
+  - ".github/labeler.yml"
+
+docker:
+  - "Dockerfile"
+  - "docker-compose*.yml"
+  - ".dockerignore"
+
+performance:
+  - "Dockerfile"
+
+security:
+  - ".gitleaks*"
+  - "scripts/preflight.sh"
